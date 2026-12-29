@@ -1,4 +1,4 @@
-import type { CartLine, CatalogProductDetail, CatalogVariant } from "./types";
+import type { CartLine, CatalogProduct, CatalogVariant } from "./types";
 
 export const MAX_QUANTITY = 999;
 
@@ -8,7 +8,7 @@ export function clampQuantity(value: number): number {
 }
 
 /** Builds a cart line from the product and variant the customer chose. */
-export function toCartLine(product: CatalogProductDetail, variant: CatalogVariant, quantity: number): CartLine {
+export function toCartLine(product: CatalogProduct, variant: CatalogVariant, quantity: number): CartLine {
   return {
     variantId: variant.id,
     productId: product.id,

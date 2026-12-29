@@ -113,7 +113,7 @@ run("live backend: customer marketplace flow", () => {
     };
     const r = await call("POST", "/api/orders", body);
     expect(r.status).toBe(201);
-    expect(r.data.order_number).toMatch(/^ORD-\d{6}$/);
+    expect(r.data.order_number).toMatch(/^ORD-[A-F0-9]{16}$/);
     expect(r.data.total_units).toBe(7);
     expect(r.data.items.map((i: { agency_name: string }) => i.agency_name).length).toBe(2);
     noMoneyKeys(r.data);
@@ -262,5 +262,41 @@ run("live backend: reports", () => {
       body: JSON.stringify({ name: `No CSRF ${unique}` }),
     });
     expect(response.status).toBe(403);
+  });
+});
+
+run("customer account and visibility controls on a disposable database", () => {
+  it("separates customer sessions and honors server-side pricing rules", async () => {
+    const admin = sessionOf(await adminLogin());
+    const pw = crypto.randomUUID();
+    const phone = "8" + mobile.slice(1);
+    const response = await fetch(API + "/api/customer/register", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({mobile:phone,shop_name:"Account shop",owner_name:"Shop Owner",password:pw,confirm_password:pw})
+    });
+    expect(response.status).toBe(201);
+    const cookie = response.headers.get("set-cookie")!.split(";")[0];
+    const headers = {Cookie:cookie,"X-CSRF-Token":(await response.json()).csrf_token,"Content-Type":"application/json"};
+    const get = (path:string) => fetch(API + path,{headers});
+    expect((await get("/api/admin/session")).status).toBe(401);
+    const products = (await call("GET","/api/catalog/products")).data.items;
+    const variant = products.find((p:{is_available:boolean})=>p.is_available).variants[0];
+    const placed = await fetch(API+"/api/orders",{method:"POST",headers,body:JSON.stringify({
+      shop_name:"Account shop",mobile:phone,client_request_id:crypto.randomUUID(),items:[{variant_id:variant.id,quantity:2}]
+    })});
+    expect(placed.status).toBe(201);
+    expect(await placed.json()).not.toHaveProperty("order_total");
+    const mine = (await (await get("/api/customer/orders")).json()).items;
+    expect(mine).toHaveLength(1);
+    const path = "/api/customer/orders/"+mine[0].id;
+    try {
+      expect((await call("PATCH","/api/admin/settings/order-total",{show_order_total:true},admin)).status).toBe(200);
+      expect(Number((await (await get(path)).json()).order_total)).toBe(Number(variant.unit_price)*2);
+    } finally {
+      await call("PATCH","/api/admin/settings/order-total",{show_order_total:false},admin);
+    }
+    expect(await (await get(path)).json()).not.toHaveProperty("order_total");
+    await fetch(API+"/api/customer/logout",{method:"POST",headers});
+    expect((await get(path)).status).toBe(401);
   });
 });

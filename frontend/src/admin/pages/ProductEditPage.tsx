@@ -88,8 +88,13 @@ export default function ProductEditPage() {
     if (!csrf || !form.image_url.trim()) return;
     setImageCheck("Checking the image…");
     try {
-      const result = await adminApi.checkImage(csrf, form.image_url.trim());
-      setImageCheck(result.valid ? "The image can be loaded." : `Not usable: ${result.reason}`);
+      const url = new URL(form.image_url.trim());
+      if (url.protocol !== "https:") throw new Error("Choose an HTTPS image link.");
+      const image = new Image();
+      image.referrerPolicy = "no-referrer";
+      image.src = url.href;
+      await image.decode();
+      setImageCheck("The image can be loaded.");
     } catch (cause) {
       setImageCheck(errorMessage(cause));
     }
@@ -155,7 +160,7 @@ export default function ProductEditPage() {
             </div>
           </Field>
           {imageCheck && <p className="text-sm" role="status">{imageCheck}</p>}
-          {form.image_url && <img src={form.image_url} alt="Preview of the product image" className="h-32 w-32 rounded-md border object-contain bg-white" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />}
+          {form.image_url && <img key={form.image_url} referrerPolicy="no-referrer" src={form.image_url} alt="Preview of the product image" className="h-32 w-32 rounded-md border object-contain bg-white" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />}
         </div>
         <div className="flex flex-wrap gap-4 md:col-span-2">
           <Check id="pf-active" label="Visible to customers" checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} />

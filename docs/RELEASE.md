@@ -1,12 +1,13 @@
-# AgencyFlow release checklist
+# AgencyFlow on Amplify Basic and Neon Free
 
-Use frontend/ as the Amplify Gen 3 app directory. The checked-in configuration builds the React app only. Keep automatic production deployments off while validating preview.
+The live application uses React and a Node.js 24 API in frontend/server. The FastAPI reference and Alembic migrations live under backend. Do not point both APIs at the same live store. Authentication and password hash compatibility are not interchangeable.
 
-1. Run npm ci --ignore-scripts, npm test and npm run build from frontend on a Unix host with Node 24 or 26. Use a disposable PostgreSQL database whose name ends in _test for backend pytest. Tests drop its public schema.
-2. Host FastAPI separately. Use a private PostgreSQL instance, encrypted connections, backups and a tested restore. Supply DATABASE_URL, SESSION_SECRET and ADMIN_PASSWORD_HASH through runtime secrets. Set COOKIE_SECURE=true and restrict CORS_ORIGINS to the exact HTTPS storefront origin. Keep secrets out of VITE_*.
-3. Run Alembic once before traffic. The development Docker command runs migrations on every start. Override it for replicated workers. Create the first administrator following README.md. Do not seed demo records.
-4. Leave VITE_API_BASE_URL blank. Provide a same-origin reverse proxy for /api/* before the SPA fallback. Preserve cookies, CSRF headers, methods, bodies and query strings. Disable caching for API responses. The static build alone does not supply this proxy.
-5. In preview verify deep links, guest checkout, both sign-ins, logout, account isolation and order management. Check API errors return JSON. Verify throttling across workers, monitoring, backup recovery and rollback before promoting.
+1. Create a separate Neon Free project per owner. Apply Alembic through revision 0006 from backend with a direct PostgreSQL URL using the postgresql+psycopg scheme. Keep migration credentials outside the app. Grant the app role schema usage, DML on the application tables, read-only access to alembic_version and usage on sequences. Use TLS with certificate verification.
+2. In frontend use Node 24 and run `npm ci --ignore-scripts`, `npm test` and `npm run package:amplify`. The adapter packages dist and /api into .amplify. Keep VITE_API_BASE_URL blank. Set DATABASE_URL through Amplify secret input separately for each environment. Set STORE_NAME for the owner and STORE_ORIGIN to the exact HTTPS origin when a proxy changes Host. Never put credentials in VITE variables.
+3. Bootstrap an empty store once with `node server/bootstrap.mjs`, supplying ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME and the runtime DATABASE_URL through local environment variables. Do not upload bootstrap credentials. Sign in and change the password in Settings.
+4. Run the Node integration suite only on a disposable database with test credentials. It writes orders, creates customers and changes visibility settings. The separate Python suite drops the test schema. Never run either against a store with customer data.
+5. Deploy the reviewed .amplify directory to preview and check direct links, API health, login, session, overview and logout. Use a separate database for changes or test writes. If preview shares the production database, every preview write affects the live store. Deploy manually after production approval. Pushing to GitHub alone does not deploy.
+6. The free tiers can pause at quota. Before onboarding businesses, verify account recovery, privacy procedures, backup restoration, rate limits behind the hosting proxy, and load at the expected catalogue size. Product photos use HTTPS URLs. No payment processing, SMS verification or automated subscription billing is configured.
 
 ## Independent owner installations
 

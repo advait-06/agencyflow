@@ -5,7 +5,13 @@ products and place orders without an account. Orders are stored in
 PostgreSQL and shown in the admin dashboard. WhatsApp is optional and used
 only for click-to-chat share links.
 
-## Status
+## Current hosted version
+
+The hosted store uses the Node.js API under frontend/server and the shared PostgreSQL migrations through 0006. Read [the release guide](docs/RELEASE.md) for Amplify, Neon and owner provisioning. The Docker instructions below run the original FastAPI implementation for comparison.
+
+The storefront supports choosing a wholesale pack directly on each card, a shared cart across agencies and separate customer accounts. Super admins control totals from Settings. Admins can print priced summaries or packing slips from Orders.
+
+## FastAPI reference status
 
 - [x] Phase 1: foundation (Docker Compose, PostgreSQL, models, config, health check)
 - [x] Phase 2: admin login with expiring sessions, agency and category management, Alembic migrations
@@ -196,7 +202,7 @@ What it covers:
 - Customers: one row per mobile number, with totals and cumulative purchases by size.
 - Alerts: a bell that shows new orders and refreshes every 30 seconds.
 
-Internal values are for the administrator only. Customer pages never show them.
+The customer order total is optional. Internal reporting fields stay in the admin API.
 
 Live admin test (needs the backend and the admin password):
 

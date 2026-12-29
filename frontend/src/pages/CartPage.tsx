@@ -1,3 +1,4 @@
+import { useStore } from "@/lib/store";
 import { Link } from "react-router-dom";
 import { ShoppingCart } from "lucide-react";
 import { useCart } from "@/lib/cart";
@@ -86,8 +87,10 @@ function CartLineRow({ line, onQuantity, onRemove }: { line: CartLine; onQuantit
   );
 }
 
-/** Counts only. The storefront deliberately shows no subtotal, total, GST or payable amount. */
+
 function CartSummaryCard({ summary }: { summary: CartSummary }) {
+  const { config } = useStore();
+  const { lines } = useCart();
   return (
     <aside aria-label="Order summary" className="h-fit rounded-lg border bg-card p-4 md:sticky md:top-40">
       <h2 className="font-semibold">Order summary</h2>
@@ -104,6 +107,10 @@ function CartSummaryCard({ summary }: { summary: CartSummary }) {
           <dt className="text-muted-foreground">From</dt>
           <dd className="font-medium">{countText(summary.agencyCount, "agency", "agencies")}</dd>
         </div>
+        {config?.show_order_total && <div className="flex justify-between gap-2 font-bold">
+          <dt>Estimated total</dt>
+          <dd>{formatINR(lines.reduce((sum, line) => sum + Math.round(Number(line.unitPrice) * 100) * line.quantity, 0) / 100)}</dd>
+        </div>}
       </dl>
       <p className="mt-3 text-xs text-muted-foreground">
         Quantities are complete selling units. Your shop name and mobile number are needed on the next step.

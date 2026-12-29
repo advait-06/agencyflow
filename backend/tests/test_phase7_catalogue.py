@@ -263,7 +263,7 @@ def test_disabling_an_account_is_reflected_in_the_admin_view(client, anon):
 def test_database_status_is_super_admin_only_and_reports_counts_without_credentials(client, anon):
     h = admin_headers(client)
     body = client.get("/api/admin/database/status", headers=h).json()
-    assert body["database"] and body["migration_revision"] == "0005"
+    assert body["database"] and body["migration_revision"] == "0006"
     names = {row["name"] for row in body["tables"]}
     assert {"orders", "customers", "customer_accounts", "admin_users"} <= names
     assert "password" not in str(body).lower() and "postgresql+psycopg" not in str(body)

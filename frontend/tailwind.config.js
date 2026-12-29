@@ -18,10 +18,10 @@ export default {
         destructive: { DEFAULT: "hsl(var(--destructive))", foreground: "hsl(var(--destructive-foreground))" },
         success: { DEFAULT: "hsl(var(--success))", foreground: "hsl(var(--success-foreground))" },
         card: { DEFAULT: "hsl(var(--card))", foreground: "hsl(var(--card-foreground))" },
-        // Marketplace palette: deep navy header, amber call-to-action, green for in-stock.
-        header: { DEFAULT: "#131921", 2: "#232f3e", 3: "#37475a" },
-        cta: { DEFAULT: "#febd69", hover: "#f3a847", ink: "#111827" },
-        price: "#b12704",
+        // Marketplace palette: deep green header, amber call-to-action, green for in-stock.
+        header: { DEFAULT: "#073D30", 2: "#09523F", 3: "#146448" },
+        cta: { DEFAULT: "#FFDA65", hover: "#F6C344", ink: "#111827" },
+        price: "#106442",
       },
       borderRadius: {
         lg: "var(--radius)",

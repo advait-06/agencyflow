@@ -10,19 +10,25 @@
     "typecheck": "tsc --noEmit",
     "test": "NODE_OPTIONS=--no-experimental-webstorage vitest run --maxWorkers=3",
     "test:watch": "NODE_OPTIONS=--no-experimental-webstorage vitest",
-    "test:live": "vitest run --config vitest.live.config.ts"
+    "test:live": "vitest run --config vitest.live.config.ts",
+    "package:amplify": "adapter-nodejs build --entrypoint server/index.mjs --route /api --static-dir dist"
   },
   "dependencies": {
     "@radix-ui/react-slot": "1.1.0",
+    "bcryptjs": "3.0.3",
     "class-variance-authority": "0.7.0",
     "clsx": "2.1.1",
+    "cookie-parser": "1.4.7",
+    "express": "5.3.0",
     "lucide-react": "0.453.0",
+    "pg": "8.23.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-router-dom": "7.18.8",
     "tailwind-merge": "2.5.2"
   },
   "devDependencies": {
+    "@aws-amplifygen3/adapter-nodejs": "1.0.1",
     "@testing-library/dom": "10.4.0",
     "@testing-library/jest-dom": "6.5.0",
     "@testing-library/react": "16.0.1",
@@ -34,9 +40,13 @@
     "autoprefixer": "10.4.20",
     "jsdom": "31.3.0",
     "postcss": "8.5.35",
+    "prettier": "3.10.3",
     "tailwindcss": "3.4.13",
     "typescript": "5.9.3",
     "vite": "7.3.8",
     "vitest": "4.1.12"
+  },
+  "overrides": {
+    "tar": "^8.0.2"
   }
 }

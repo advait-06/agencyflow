@@ -2,8 +2,58 @@
   "name": "agencyflow",
   "deploy": {
     "install": "npm ci --ignore-scripts",
-    "build": "npm run build",
-    "output_directory": "dist"
+    "build": "npm run package:amplify",
+    "output_directory": ".amplify"
   },
-  "spa_fallback": "/index.html"
+  "spa_fallback": "/index.html",
+  "routes": {
+    "/admin": {
+      "to": "/index.html"
+    },
+    "/admin/*": {
+      "to": "/index.html"
+    },
+    "/account": {
+      "to": "/index.html"
+    },
+    "/account/*": {
+      "to": "/index.html"
+    },
+    "/agencies": {
+      "to": "/index.html"
+    },
+    "/agencies/*": {
+      "to": "/index.html"
+    },
+    "/products": {
+      "to": "/index.html"
+    },
+    "/products/*": {
+      "to": "/index.html"
+    },
+    "/categories": {
+      "to": "/index.html"
+    },
+    "/categories/*": {
+      "to": "/index.html"
+    },
+    "/orders": {
+      "to": "/index.html"
+    },
+    "/orders/*": {
+      "to": "/index.html"
+    },
+    "/cart": {
+      "to": "/index.html"
+    },
+    "/cart/*": {
+      "to": "/index.html"
+    },
+    "/checkout": {
+      "to": "/index.html"
+    },
+    "/checkout/*": {
+      "to": "/index.html"
+    }
+  }
 }

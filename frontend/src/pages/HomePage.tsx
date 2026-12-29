@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { catalog } from "@/lib/catalog";
 import { useAsync } from "@/lib/useAsync";
 import { useStore } from "@/lib/store";
-import { SearchBox } from "@/components/layout/SiteHeader";
 import { AgencyCard } from "@/components/shop/AgencyCard";
 import { CategoryTile } from "@/components/shop/CategoryTile";
 import { ProductCard } from "@/components/shop/ProductCard";
@@ -32,18 +31,34 @@ export default function HomePage() {
   const recent = useAsync((signal) => catalog.products({ sort: "newest", limit: 8 }, signal), []);
   const brands = useAsync((signal) => catalog.brands(undefined, signal), []);
 
-  return (
-    <div className="space-y-12 py-6">
-      <section className="rounded-xl bg-header-2 p-6 text-white md:p-10">
-        <h1 className="text-2xl font-bold md:text-4xl">
-          Wholesale ordering{store.config ? ` for ${store.config.store_name}` : ""}
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-white/80 md:text-base">
-          Browse every agency in one place. Order in complete selling units such as boxes and tins, add products from several agencies to one cart, and place a single order.
-        </p>
-        <SearchBox className="mt-6 max-w-2xl" />
-      </section>
+  const opening = agencies.status === "success" && agencies.data.length === 0 && recent.status === "success" && recent.data.items.length === 0;
 
+  return (
+    <div className="space-y-9 py-5">
+      <section className="grid items-center overflow-hidden rounded-3xl bg-[#09523f] px-7 text-white md:grid-cols-[1.35fr_1fr] md:px-12">
+        <div className="pt-8 md:py-10">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-200">{store.config?.store_name ?? "Wholesale"} · Trade customers</p>
+          <h1 className="mt-3 text-4xl font-bold tracking-tight md:text-5xl">Stock your shop<br/>in one order.</h1>
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-white/90 md:text-base">
+            {opening ? "Our wholesale catalogue is on its way. Set up your shop account now so you’re ready to order." : "Choose packs, boxes and cases across agencies. Add them all to one cart and check out together."}
+          </p>
+          <Button asChild variant="cta" className="mt-6 rounded-full px-6">
+            <Link to={opening ? "/account/register" : "/products"}>{opening ? "Create a shop account" : "Browse products"}</Link>
+          </Button>
+        </div>
+        <img alt="" className="mx-auto w-60 md:w-full md:max-w-sm" src="/wholesale.svg" />
+      </section>
+      {opening ? <section className="grid gap-4 sm:grid-cols-3">
+        {[
+          ["Choose your agencies", "Find the brands and distributors your shop buys from."],
+          ["Select wholesale packs", "Compare pack sizes and choose how many selling units you need."],
+          ["Track each order", "Sign in to follow your orders from confirmation to dispatch."]
+        ].map(([title,copy],i) => <div className="rounded-2xl bg-emerald-50/70 p-6" key={title}>
+          <span className="text-xs font-bold text-emerald-700">0{i+1}</span>
+          <h2 className="mt-2 font-bold">{title}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{copy}</p>
+        </div>)}
+      </section> : <>
       <Section
         id="agencies-heading"
         title="Shop by agency"
@@ -136,6 +151,7 @@ export default function HomePage() {
         </Section>
       )}
       {brands.status === "loading" && <Skeleton className="h-10 w-1/2" />}
+      </>}
     </div>
   );
 }
