@@ -1,0 +1,36 @@
+# Configuration layout (why it is written this way):
+#
+# - Root .env holds only POSTGRES_* values. Compose reads it for ${...} substitution.
+#   It must not contain bcrypt hashes or other '$' text.
+# - backend/.env holds application secrets. It is NOT loaded through env_file. It is
+#   bind-mounted read-only at /app/.env, and the app reads it with pydantic-settings.
+#   Compose never parses it, so '$' characters in ADMIN_PASSWORD_HASH stay exact.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in the root .env file}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in the root .env file}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    volumes:
+      - ./backend/.env:/app/.env:ro
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:

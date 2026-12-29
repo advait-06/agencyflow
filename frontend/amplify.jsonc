@@ -1,0 +1,9 @@
+{
+  "name": "agencyflow",
+  "deploy": {
+    "install": "npm ci --ignore-scripts",
+    "build": "npm run build",
+    "output_directory": "dist"
+  },
+  "spa_fallback": "/index.html"
+}
