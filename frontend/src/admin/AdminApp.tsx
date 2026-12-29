@@ -1,3 +1,4 @@
+import BillsPage from "./pages/BillsPage";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AdminSessionProvider, RequireAdmin } from "./session";
 import { AdminLayout } from "./components/AdminLayout";
@@ -38,6 +39,7 @@ export default function AdminApp() {
             <Route path="products/new" element={<ProductEditPage />} />
             <Route path="products/:id" element={<ProductEditPage />} />
             <Route path="variants" element={<VariantsPage />} />
+            <Route path="bills/:number?" element={<BillsPage />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="orders/:id" element={<OrderDetailPage />} />
             <Route path="customers" element={<CustomersPage />} />

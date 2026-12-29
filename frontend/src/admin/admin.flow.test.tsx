@@ -212,14 +212,14 @@ it("edits the invoice independently and can still print an unpriced slip", async
   const user = userEvent.setup();
   renderAdmin("/admin/orders/o-1");
   await user.click(await screen.findByRole("button",{name:"Edit invoice"}));
-  const slip = document.querySelector("#order-slip")!;
+  const slip = document.querySelector(".invoice-preview")!;
   expect(slip).toHaveTextContent("3938.00");
   await user.selectOptions(screen.getByLabelText("Rounding"),"exact");
   expect(slip).toHaveTextContent("3937.50");
   const qty = screen.getAllByLabelText("Quantity")[0];
   const rate = screen.getAllByLabelText("Rate (₹)")[0];
   await user.clear(qty);
-  expect(screen.getByRole("button",{name:"Print or save PDF"})).toBeDisabled();
+  expect(screen.getByRole("button",{name:"Generate & save bill"})).toBeDisabled();
   await user.type(qty,"3");
   await user.clear(rate);
   await user.type(rate,"100");

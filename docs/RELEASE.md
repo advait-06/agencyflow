@@ -23,6 +23,12 @@ Super admins can enable customer totals under Settings. Product prices remain vi
 
 Set INVOICE_SHOP as a server secret in each environment. Supply a JSON object with strings for shop, address, gstin, phone, licence, email, jurisdiction, bank, account and ifsc. Do not include customer records or commit this file. Only authenticated admins can retrieve the profile.
 
-Open an order and choose Edit invoice. Replace the suggested order-based invoice number with your own sequence if needed. Verify buyer information, HSN, pack units, tax-exclusive rates and tax treatment. GST defaults to a 5% split for this template. The discount applies once per line and free units do not increase the amount. Hamali is added after tax. Optional rounding is shown separately. The packing slip omits prices and banking information.
+Open an order and choose Edit invoice. Final numbering is assigned during generation. Verify buyer information, HSN, pack units, tax-exclusive rates and tax treatment. GST defaults to a 5% split for this template. The discount applies once per line and free units do not increase the amount. Hamali is added after tax. Optional rounding is shown separately. The packing slip omits prices and banking information.
 
-Save draft stores one editable copy per order and checks invoice numbers against other saved drafts. Print or save PDF uses current edits without saving them. Drafts do not update stock, order totals, customer history or reports. This workflow does not file taxes or create a statutory invoice register.
+Save draft stores one editable copy per order and checks invoice numbers against other saved drafts. Generate & save bill stores the final PDF and a frozen snapshot for that order. Drafts do not update stock, order totals, customer history or reports. This workflow does not file taxes or create a statutory invoice register.
+
+## PDF archive and WhatsApp
+
+Open Bills in the admin dashboard to find an issued PDF by phone, customer, order or bill number. One order has one final bill. Use Save draft until ready to issue. The server stores the PDF and assigns a number in a single database transaction. Retrying the same order returns the existing bill. AF-000001 begins the regular series. The TEST series is for sample orders marked with demo items or a demo shop name. Packing slips remain printable without pricing. Existing PDFs previously printed outside the archive are not imported automatically.
+
+On a device supporting file sharing, choose Share PDF via WhatsApp and confirm the contact in the device share sheet. For manual sharing, download the PDF and attach it as a document in the customer chat. The WhatsApp chat shortcut is disabled for sample numbers. No public PDF link is generated. Archive storage counts against the Neon Free quota. Monitor capacity and keep private backups.

@@ -1,3 +1,4 @@
+import { BillFile, type Bill } from "../pages/BillsPage";
 import { useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Printer, ReceiptText } from "lucide-react";
@@ -227,7 +228,11 @@ export function OrderSlip({ order }: { order: AdminOrderDetail }) {
   const { csrf } = useAdminSession();
   const config = useAsync(
     (signal) =>
-      apiRequest<{ shop: Shop; draft: Draft | null }>("GET", url, { signal }),
+      apiRequest<{ shop: Shop; draft: Draft | null; issued?: string }>(
+        "GET",
+        url,
+        { signal },
+      ),
     [url],
   );
   if (config.status === "loading")
@@ -241,6 +246,14 @@ export function OrderSlip({ order }: { order: AdminOrderDetail }) {
         </Button>
       </div>
     );
+  if (config.data.issued && config.data.draft)
+    return (
+      <FinalBill
+        number={config.data.issued}
+        s={config.data.shop}
+        d={config.data.draft}
+      />
+    );
   return (
     <Editor
       order={order}
@@ -249,6 +262,27 @@ export function OrderSlip({ order }: { order: AdminOrderDetail }) {
       url={url}
       csrf={csrf}
     />
+  );
+}
+function FinalBill({ number, d, s }: { number: string; d: Draft; s: Shop }) {
+  return (
+    <div className="space-y-3">
+      <BillFile number={number} />
+      <Button variant="outline" onClick={() => window.print()}>
+        Print unpriced packing slip
+      </Button>
+      {createPortal(
+        <div id="order-slip" aria-hidden="true">
+          <InvoicePaper
+            s={s}
+            d={{ ...d, number }}
+            demo={number.startsWith("TEST-")}
+            priced={false}
+          />
+        </div>,
+        document.body,
+      )}
+    </div>
   );
 }
 function Editor({
@@ -265,6 +299,7 @@ function Editor({
   csrf: string | null;
 }) {
   const [d, set] = useState(() => draft ?? initial(order));
+  const [issued, setIssued] = useState("");
   const [priced, setPriced] = useState(true);
   const [open, expand] = useState(false);
   const [msg, message] = useState(draft ? "Saved draft loaded." : "");
@@ -307,7 +342,39 @@ function Editor({
   const demo =
     /demo|test only/i.test(order.shop_name) ||
     order.items.some((i) => /· Demo/i.test(i.product_name));
-  const view = { d, s, priced, demo };
+  const view = { d: priced ? { ...d, number: "DRAFT" } : d, s, priced, demo };
+  async function generate() {
+    if (!priced) {
+      window.print();
+      return;
+    }
+    if (!t.valid || !csrf || busy) return;
+    if (
+      !window.confirm(
+        "Save a final PDF for " +
+          d.buyer +
+          " for " +
+          formatINR(t.total / 100) +
+          "? This assigns the next " +
+          (demo ? "TEST" : "AF") +
+          " number. The archived bill cannot be edited.",
+      )
+    )
+      return;
+    saving(true);
+    try {
+      const bill = await apiRequest<Bill>("POST", url + "/issue", {
+        csrf,
+        body: d,
+      });
+      setIssued(bill.number);
+    } catch (e) {
+      message(errorMessage(e));
+    } finally {
+      saving(false);
+    }
+  }
+  if (issued) return <BillFile number={issued} />;
   async function save() {
     if (!csrf || !t.valid) return;
     saving(true);
@@ -329,7 +396,7 @@ function Editor({
             Invoice &amp; packing slip
           </h2>
           <p className="text-sm text-muted-foreground">
-            {s.shop} · {d.number}
+            {s.shop} · {demo ? "TEST" : "AF"} number assigned on generation
           </p>
         </div>
         <Button onClick={() => expand(!open)} aria-expanded={open}>
@@ -347,11 +414,18 @@ function Editor({
       {open && (
         <fieldset disabled={busy} className="invoice-editor min-w-0 space-y-4">
           <p className="text-sm text-muted-foreground">
-            Edits apply only to this bill. Use your own invoice sequence. Check
-            tax rates, HSN and customer details before issuing.
+            Edits apply only to this bill. Final numbers are assigned
+            automatically. Check tax rates, HSN and customer details before
+            issuing.
           </p>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {field("number", "Invoice number", "text", 16)}
+            <label>
+              <span>Invoice number</span>
+              <input
+                readOnly
+                value={draft ? draft.number + " (draft)" : "Automatic"}
+              />
+            </label>
             {field("date", "Invoice date", "date")}
             {field("memo", "Memo")}
             {field("mobile", "Customer phone", "tel")}
@@ -460,15 +534,15 @@ function Editor({
               {busy ? "Saving…" : "Save draft"}
             </Button>
           )}
-          <Button disabled={!t.valid || busy} onClick={() => window.print()}>
+          <Button disabled={!t.valid || busy} onClick={generate}>
             <Printer size={16} />
-            Print or save PDF
+            {priced ? "Generate & save bill" : "Print or save PDF"}
           </Button>
         </div>
       </div>
       {createPortal(
         <div id="order-slip" aria-hidden="true">
-          {t.valid && <InvoicePaper {...view} />}
+          {t.valid && !priced && <InvoicePaper {...view} />}
         </div>,
         document.body,
       )}

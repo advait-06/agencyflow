@@ -1,3 +1,4 @@
+import { archive, issue } from "./bills.mjs";
 import {
   adminFields,
   clean,
@@ -103,13 +104,29 @@ async function report({ name, db, q }) {
 export async function admin(ctx) {
   const { db, name, user, method, b, q, res } = ctx;
   const [type, id, action] = name.split("/");
-  if (type === "invoice" && id && !action) {
+  if (type === "bills") return archive(ctx);
+  if (type === "invoice" && id && (!action || action === "issue")) {
     const order = found(
-      await db.one("select id from orders where id=$1", [id]),
+      await db.one(
+        "select id,order_number,shop_name_snapshot,status,exists(select from order_items where order_id=$1 and product_name_snapshot ilike '%· Demo%') demo from orders where id=$1",
+        [id],
+      ),
     );
     const key = "invoice:" + order.id;
-    if (method === "GET") {
-      const shop = JSON.parse(process.env.INVOICE_SHOP || "null");
+    const shop = JSON.parse(process.env.INVOICE_SHOP || "null");
+    if (method === "GET" && !action) {
+      const issued = await db.one(
+        "select value from app_settings where key=$1",
+        ["issued:" + order.id],
+      );
+      if (issued) {
+        const snap = found(
+          await db.one("select value from app_settings where key=$1", [
+            "snapshot:" + issued.value,
+          ]),
+        );
+        return { ...JSON.parse(snap.value), issued: issued.value };
+      }
       need(shop?.shop, 503, "Invoice details are not configured");
       const saved = await db.one(
         "select value from app_settings where key=$1",
@@ -117,7 +134,7 @@ export async function admin(ctx) {
       );
       return { shop, draft: saved ? JSON.parse(saved.value) : null };
     }
-    need(method === "PATCH", 405);
+    need(action ? method === "POST" : method === "PATCH", 405);
     const text = (s, n) => typeof s === "string" && s.length <= n;
     need(text(b.number, 16) && /^[a-z0-9/-]{1,16}$/i.test(b.number));
     for (const field of [
@@ -154,6 +171,17 @@ export async function admin(ctx) {
           ].every((k) => text(line[k], 180)),
       );
     }
+    if (action) {
+      need(shop?.shop, 503, "Invoice profile unavailable");
+      return issue(ctx, order, shop);
+    }
+    need(
+      !(await db.one("select 1 from app_settings where key=$1", [
+        "issued:" + order.id,
+      ])),
+      409,
+      "A bill already exists for this order.",
+    );
     await db.rows("select pg_advisory_xact_lock(hashtext($1))", [
       "bill:" + b.number.toUpperCase(),
     ]);

@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { BarChart3, Boxes, Database, ExternalLink, FolderTree, Layers, LayoutDashboard, LogOut, Package, Settings, Store, Tag, Users, UserCog } from "lucide-react";
+import { ReceiptText, BarChart3, Boxes, Database, ExternalLink, FolderTree, Layers, LayoutDashboard, LogOut, Package, Settings, Store, Tag, Users, UserCog } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAdminSession } from "../session";
 import { NotificationBell } from "./NotificationBell";
@@ -13,6 +13,7 @@ const NAV = [
   { to: "/admin/products", label: "Products", icon: Package, end: false, superOnly: false },
   { to: "/admin/variants", label: "Product variants", icon: Layers, end: false, superOnly: false },
   { to: "/admin/orders", label: "Orders", icon: Boxes, end: false, superOnly: false },
+  { to: "/admin/bills", label: "Bills", icon: ReceiptText, end: false, superOnly: false },
   { to: "/admin/customers", label: "Customers", icon: Users, end: false, superOnly: false },
   { to: "/admin/reports", label: "Reports", icon: BarChart3, end: false, superOnly: false },
   { to: "/admin/users", label: "Administrator accounts", icon: UserCog, end: false, superOnly: true },
