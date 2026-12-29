@@ -1,0 +1,165 @@
+.invoice-paper {
+  box-sizing: border-box;
+  background: white;
+  color: black;
+  border: 1.3px solid black;
+  font:
+    9.3pt/1.19 "Times New Roman",
+    serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.invoice-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  text-align: center;
+  padding: 3px 4px 7px;
+  font-size: 8.4pt;
+}
+.invoice-head strong {
+  font-weight: 400;
+  font-size: 14pt;
+}
+.invoice-head div:first-child {
+  text-align: left;
+}
+.invoice-head div:nth-child(3) {
+  text-align: right;
+}
+.invoice-head .inv-name {
+  grid-column: 1/-1;
+  font-size: 19pt;
+}
+.invoice-head .inv-address {
+  grid-column: 1/-1;
+  font-size: 12pt;
+}
+.inv-buyer {
+  padding: 4px;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  border-top: 1px solid;
+  gap: 10px;
+}
+.inv-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.invoice-paper table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  font: inherit;
+}
+.invoice-paper th,
+.invoice-paper td {
+  border-left: 1px solid black;
+  padding: 2px 3px;
+  text-align: right;
+  vertical-align: top;
+}
+.invoice-paper th {
+  border-block: 1.4px solid black;
+  padding-block: 5px;
+  font-weight: bold;
+}
+.invoice-paper :is(td, th):first-child {
+  border-left: 0;
+}
+.invoice-paper :is(td, th):nth-child(-n + 3) {
+  text-align: left;
+}
+.invoice-paper .inv-space td {
+  height: var(--gap);
+}
+.inv-totals {
+  border-top: 1px solid;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: 1fr 28%;
+  gap: 12px;
+  break-inside: avoid;
+}
+.inv-totals aside > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.inv-final {
+  font-size: 11pt;
+  font-weight: bold;
+  border-top: 1px solid;
+  margin-top: 2px;
+}
+.inv-sign {
+  border-top: 1.5px solid;
+  padding: 4px;
+  display: flex;
+  justify-content: space-between;
+  min-height: 36pt;
+  break-inside: avoid;
+}
+.invoice-paper tr,
+.invoice-head,
+.inv-buyer,
+.inv-end {
+  break-inside: avoid;
+}
+.invoice-preview {
+  overflow: auto;
+  padding: 14px;
+  background: #eef2f6;
+  border-radius: 10px;
+}
+.invoice-preview .invoice-paper {
+  min-width: 725px;
+  max-width: 192mm;
+  margin: auto;
+}
+.invoice-editor input,
+.invoice-editor select {
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  min-width: 0;
+  width: 100%;
+  padding: 7px 8px;
+  color: #142b26;
+  font-size: 14px;
+}
+.invoice-editor label {
+  display: block;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 500;
+}
+.invoice-editor label > span {
+  display: block;
+  margin-bottom: 4px;
+}
+#order-slip {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 9mm 10mm;
+  }
+  body > :not(#order-slip) {
+    display: none !important;
+  }
+  body,
+  html {
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  #order-slip {
+    display: block !important;
+    width: 100%;
+  }
+  #order-slip thead {
+    display: table-header-group;
+  }
+}

@@ -258,6 +258,7 @@ export function installAdminMock(options: AdminMockOptions = {}) {
       return jsonResponse({ detail: "Security check failed. Refresh the page and try again." }, 403);
     }
 
+    if (path.startsWith("/api/admin/invoice/")) return jsonResponse({ shop: {shop: "Test Merchant", address:"Example Street"}, draft: null });
     if (method === "GET" && path === "/api/admin/overview") {
       return jsonResponse({
         timezone: "Asia/Kolkata", total_orders: orders.length, orders_today: 1,

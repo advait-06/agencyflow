@@ -18,3 +18,11 @@ In AWS give each owner a separate HTTPS hostname, frontend deployment, API servi
 Migration 0005 leaves historical and guest orders visible to admins but unlinked to customer logins. Only orders placed while authenticated enter My orders. Guest lookup requires the order reference and mobile number. Protect lookup logs from retaining customer details.
 
 Super admins can enable customer totals under Settings. Product prices remain visible. Checkout shows an estimate based on cart prices. The server determines the final total at submission. Admin order details support a printable packing slip or priced order summary with an optional note. These are not tax invoices.
+
+## Invoice editor
+
+Set INVOICE_SHOP as a server secret in each environment. Supply a JSON object with strings for shop, address, gstin, phone, licence, email, jurisdiction, bank, account and ifsc. Do not include customer records or commit this file. Only authenticated admins can retrieve the profile.
+
+Open an order and choose Edit invoice. Replace the suggested order-based invoice number with your own sequence if needed. Verify buyer information, HSN, pack units, tax-exclusive rates and tax treatment. GST defaults to a 5% split for this template. The discount applies once per line and free units do not increase the amount. Hamali is added after tax. Optional rounding is shown separately. The packing slip omits prices and banking information.
+
+Save draft stores one editable copy per order and checks invoice numbers against other saved drafts. Print or save PDF uses current edits without saving them. Drafts do not update stock, order totals, customer history or reports. This workflow does not file taxes or create a statutory invoice register.

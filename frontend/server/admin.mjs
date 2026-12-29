@@ -103,6 +103,75 @@ async function report({ name, db, q }) {
 export async function admin(ctx) {
   const { db, name, user, method, b, q, res } = ctx;
   const [type, id, action] = name.split("/");
+  if (type === "invoice" && id && !action) {
+    const order = found(
+      await db.one("select id from orders where id=$1", [id]),
+    );
+    const key = "invoice:" + order.id;
+    if (method === "GET") {
+      const shop = JSON.parse(process.env.INVOICE_SHOP || "null");
+      need(shop?.shop, 503, "Invoice details are not configured");
+      const saved = await db.one(
+        "select value from app_settings where key=$1",
+        [key],
+      );
+      return { shop, draft: saved ? JSON.parse(saved.value) : null };
+    }
+    need(method === "PATCH", 405);
+    const text = (s, n) => typeof s === "string" && s.length <= n;
+    need(text(b.number, 16) && /^[a-z0-9/-]{1,16}$/i.test(b.number));
+    for (const field of [
+      "buyer",
+      "address",
+      "gstin",
+      "mobile",
+      "date",
+      "memo",
+      "note",
+      "hamali",
+    ])
+      need(text(b[field], 240));
+    need(["split", "igst", "none"].includes(b.tax));
+    const items = await db.rows(
+      "select id from order_items where order_id=$1",
+      [id],
+    );
+    need(Array.isArray(b.lines) && b.lines.length === items.length);
+    for (const item of items) {
+      const line = b.lines.find((l) => l?.id === item.id);
+      need(
+        line &&
+          [
+            "label",
+            "pack",
+            "hsn",
+            "rate",
+            "qty",
+            "gst",
+            "free",
+            "discount",
+            "mrp",
+          ].every((k) => text(line[k], 180)),
+      );
+    }
+    await db.rows("select pg_advisory_xact_lock(hashtext($1))", [
+      "bill:" + b.number.toUpperCase(),
+    ]);
+    const duplicate = await db.one(
+      "select 1 from app_settings where key like 'invoice:%' and key<>$1 and upper(value::jsonb->>'number')=upper($2)",
+      [key, b.number],
+    );
+    need(
+      !duplicate,
+      409,
+      "That invoice number is already saved for another order.",
+    );
+    await db.rows(
+      "insert into app_settings(key,value) values($1,$2) on conflict(key) do update set value=excluded.value,updated_at=now()",
+      [key, JSON.stringify(b)],
+    );
+    return { saved: true };
+  }
   if (type === "orders") return adminOrders(ctx);
   if (type === "customers") return customers(ctx);
   if (["overview", "reports"].includes(type) && method === "GET")
@@ -209,7 +278,10 @@ export async function admin(ctx) {
   );
   const data = {};
   if (!id || action === "set-password")
-    data.password_hash = await password(b.password, id ? b.confirm_password : b.password);
+    data.password_hash = await password(
+      b.password,
+      id ? b.confirm_password : b.password,
+    );
   if (!id || b.email) data.email = email(b.email);
   if (!id || b.display_name) data.display_name = clean(b.display_name);
   if (!id || b.role) data.role = b.role || "admin";

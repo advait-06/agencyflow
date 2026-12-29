@@ -99,7 +99,7 @@ export default function OrderDetailPage() {
           </Button>
         </div>
       </header>
-      <OrderSlip order={detail} />
+      <OrderSlip key={detail.id} order={detail} />
 
       <Card>
         <CardContent className="space-y-4">

@@ -1,41 +1,477 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { Printer, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatDateTime, formatINR } from "@/lib/format";
-import { catalog } from "@/lib/catalog";
+import { apiRequest, errorMessage } from "@/lib/api";
+import { formatINR } from "@/lib/format";
 import { useAsync } from "@/lib/useAsync";
+import { useAdminSession } from "../session";
 import type { AdminOrderDetail } from "../types";
+import {
+  calculate,
+  initial,
+  money,
+  type Draft,
+  type Line,
+  type Shop,
+} from "./invoice";
+import "./invoice.css";
 
-export function OrderSlip({ order }: { order: AdminOrderDetail }) {
-  const store = useAsync(signal => catalog.config(signal), []);
-  const [priced, setPriced] = useState(false);
-  const [note, setNote] = useState("");
-  return <section className="space-y-3 rounded-lg border bg-white p-5">
-    <h2 className="font-semibold">Print order slip</h2>
-    <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" checked={priced} onChange={e => setPriced(e.target.checked)} />
-      Include prices and order total on this copy
-    </label>
-    <input aria-label="Slip note" maxLength={240} className="w-full rounded-md border p-2 text-sm"
-      placeholder="Optional note for the customer" value={note} onChange={e => setNote(e.target.value)} />
-    <Button onClick={() => window.print()}>Print or save PDF</Button>
-    {createPortal(<article hidden id="order-slip" className="hidden text-black">
-      <style>{'@media print {body > :not(#order-slip){display:none!important} #order-slip{display:block!important} #order-slip tr{break-inside:avoid} #order-slip td,#order-slip th{padding:8px 4px;border-bottom:1px solid #ccc}}'}</style>
-      <h1 className="text-2xl font-bold">{store.data?.store_name ?? "Wholesale orders"}</h1>
-      <p>{priced ? "Order summary" : "Packing slip"} · {order.order_number} · {order.status}</p>
-      <p>{formatDateTime(order.created_at)}</p>
-      <p className="my-5 font-semibold">{order.shop_name} · {order.mobile}</p>
-      <table className="w-full text-left text-sm">
-        <thead><tr><th>Agency / Product</th><th>Quantity</th>{priced && <><th>Rate</th><th>Amount</th></>}</tr></thead>
-        <tbody>{order.items.map(item => <tr key={item.id}>
-          <td>{item.agency_name} · {item.product_name}<br/>{item.variant_name} · {item.pack_contents}</td>
-          <td>{item.quantity} {item.sell_as}</td>
-          {priced && <><td>{formatINR(item.unit_price)}</td><td>{formatINR(item.line_amount)}</td></>}
-        </tr>)}</tbody>
+type View = { d: Draft; s: Shop; priced: boolean; demo: boolean };
+export function InvoicePaper({ d, s, priced, demo }: View) {
+  const t = calculate(d);
+  const headers = priced
+    ? [
+        "HSN",
+        "Particular",
+        "Pack",
+        "%GST",
+        "MRP",
+        "PCs",
+        "Free",
+        "Disc.",
+        "Rate",
+        "Amount",
+      ]
+    : ["HSN", "Particular", "Pack", "PCs", "Free"];
+  const widths = priced
+    ? [9, 24, 12, 6, 8, 6, 5, 8, 10, 12]
+    : [15, 40, 25, 10, 10];
+  return (
+    <article className="invoice-paper">
+      <div className="invoice-head">
+        <div>
+          <b>GSTIN : {s.gstin}</b>
+          <br />
+          Foods Lic.No. {s.licence}
+        </div>
+        <div>
+          {s.jurisdiction}
+          <br />
+          <strong>{priced ? "TAX INVOICE" : "Packing slip"}</strong>
+        </div>
+        <div>
+          Ph. PhonePe / GPay {s.phone}
+          <br />
+          Email : {s.email}
+        </div>
+        <div className="inv-name">{s.shop}</div>
+        <div className="inv-address">{s.address}</div>
+        {demo && <b className="col-span-full">SAMPLE ONLY · NO PAYMENT DUE</b>}
+      </div>
+      <div className="inv-buyer">
+        <div>
+          To　<b>{d.buyer}</b>
+          <br />
+          {d.address && (
+            <>
+              {d.address}
+              <br />
+            </>
+          )}
+          GSTIN : {d.gstin || "—"}　 Ph. {d.mobile}
+        </div>
+        <div>
+          <div className="inv-meta">
+            <b>
+              {priced ? "Inv" : "Slip"} No. {d.number}
+            </b>
+            <span>Date : {d.date.split("-").reverse().join("/")}</span>
+          </div>
+          {priced && <>Memo : {d.memo}</>}
+        </div>
+      </div>
+      <table>
+        <colgroup>
+          {widths.map((w, i) => (
+            <col key={i} style={{ width: w + "%" }} />
+          ))}
+        </colgroup>
+        <thead>
+          <tr>
+            {headers.map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {t.lines.map((l) => (
+            <tr key={l.id}>
+              <td>{l.hsn}</td>
+              <td>{l.label}</td>
+              <td>{l.pack}</td>
+              {priced && (
+                <>
+                  <td>{d.tax === "none" ? "" : l.gst}</td>
+                  <td>{l.mrp && money(Math.round(+l.mrp * 100))}</td>
+                </>
+              )}
+              <td>{l.qty}</td>
+              <td>{l.free}</td>
+              {priced && (
+                <>
+                  <td>{l.discount && money(Math.round(+l.discount * 100))}</td>
+                  <td>{money(Math.round(+l.rate * 100))}</td>
+                  <td>{money(l.total)}</td>
+                </>
+              )}
+            </tr>
+          ))}
+          <tr
+            className="inv-space"
+            style={
+              {
+                "--gap": Math.max(0, 122 - t.lines.length * 20) + "pt",
+              } as CSSProperties
+            }
+          >
+            {headers.map((h) => (
+              <td key={h} />
+            ))}
+          </tr>
+        </tbody>
       </table>
-      {priced && <p className="mt-4 text-right font-bold">Order total {formatINR(order.internal_value)}</p>}
-      <p className="my-6 break-words">{note}</p>
-      <small>Order record only. No tax invoice issued.</small>
-    </article>, document.body)}
-  </section>;
+      <div className="inv-end">
+        <div className="inv-totals">
+          <div>
+            {priced && (
+              <>
+                {s.bank}
+                <br />
+                AC NO. {s.account}　 IFSC {s.ifsc}
+                {d.tax !== "none" &&
+                  t.breakdown.map(({ base, rate, value }) => (
+                    <div key={rate}>
+                      {rate / 100}% Amt : {money(base)}　 GST : {money(value)}
+                    </div>
+                  ))}
+              </>
+            )}
+            <div style={{ marginTop: "8pt" }}>
+              Items : {d.lines.length}　 PCs : {t.qty}
+              {t.free > 0 && "　 Free : " + t.free}
+            </div>
+            {d.note && <div>{d.note}</div>}
+          </div>
+          {priced && (
+            <aside>
+              <div>
+                SubTotal <span>{money(t.subtotal)}</span>
+              </div>
+              <div>
+                Add Hamali <span>{money(t.hamali)}</span>
+              </div>
+              {d.tax === "split" ? (
+                <>
+                  <div>
+                    Add sGST <span>{money(t.sgst)}</span>
+                  </div>
+                  <div>
+                    Add cGST <span>{money(t.cgst)}</span>
+                  </div>
+                </>
+              ) : d.tax === "igst" ? (
+                <div>
+                  Add IGST <span>{money(t.tax)}</span>
+                </div>
+              ) : null}
+              {t.adjustment !== 0 && (
+                <div>
+                  Round off <span>{money(t.adjustment)}</span>
+                </div>
+              )}
+              <div className="inv-final">
+                Total <span>{money(t.total)}</span>
+              </div>
+            </aside>
+          )}
+        </div>
+        <div className="inv-sign">
+          <span>Buyer's Sign.</span>
+          <span>For {s.shop}</span>
+        </div>
+      </div>
+    </article>
+  );
+}
+function Field({
+  title,
+  value,
+  change,
+  type = "text",
+  max = 120,
+}: {
+  title: string;
+  value: string;
+  change: (v: string) => void;
+  type?: string;
+  max?: number;
+}) {
+  return (
+    <label>
+      <span>{title}</span>
+      <input
+        type={type}
+        maxLength={max}
+        value={value}
+        inputMode={type === "number" ? "decimal" : undefined}
+        step={type === "number" ? "0.01" : undefined}
+        min={type === "number" ? 0 : undefined}
+        onChange={(e) => change(e.target.value)}
+      />
+    </label>
+  );
+}
+export function OrderSlip({ order }: { order: AdminOrderDetail }) {
+  const url = "/api/admin/invoice/" + order.id;
+  const { csrf } = useAdminSession();
+  const config = useAsync(
+    (signal) =>
+      apiRequest<{ shop: Shop; draft: Draft | null }>("GET", url, { signal }),
+    [url],
+  );
+  if (config.status === "loading")
+    return <p role="status">Loading invoice details…</p>;
+  if (config.status === "error")
+    return (
+      <div role="alert">
+        Invoice unavailable.{" "}
+        <Button variant="outline" onClick={config.retry}>
+          Retry invoice
+        </Button>
+      </div>
+    );
+  return (
+    <Editor
+      order={order}
+      s={config.data.shop}
+      draft={config.data.draft}
+      url={url}
+      csrf={csrf}
+    />
+  );
+}
+function Editor({
+  order,
+  s,
+  draft,
+  url,
+  csrf,
+}: {
+  order: AdminOrderDetail;
+  s: Shop;
+  draft: Draft | null;
+  url: string;
+  csrf: string | null;
+}) {
+  const [d, set] = useState(() => draft ?? initial(order));
+  const [priced, setPriced] = useState(true);
+  const [open, expand] = useState(false);
+  const [msg, message] = useState(draft ? "Saved draft loaded." : "");
+  const [busy, saving] = useState(false);
+  const t = calculate(d);
+  function update(p: Partial<Draft>) {
+    set({ ...d, ...p });
+    message("Unsaved invoice changes");
+  }
+  function field(
+    key: Exclude<keyof Draft, "lines">,
+    title: string,
+    type = "text",
+    max = 120,
+  ) {
+    return (
+      <Field
+        title={title}
+        value={d[key]}
+        change={(value) => update({ [key]: value })}
+        type={type}
+        max={max}
+      />
+    );
+  }
+  function cell(i: number, k: keyof Line, title: string, type = "number") {
+    return (
+      <Field
+        title={title}
+        type={type}
+        value={d.lines[i][k]}
+        change={(value) =>
+          update({
+            lines: d.lines.map((l, j) => (i === j ? { ...l, [k]: value } : l)),
+          })
+        }
+      />
+    );
+  }
+  const demo =
+    /demo|test only/i.test(order.shop_name) ||
+    order.items.some((i) => /· Demo/i.test(i.product_name));
+  const view = { d, s, priced, demo };
+  async function save() {
+    if (!csrf || !t.valid) return;
+    saving(true);
+    try {
+      await apiRequest("PATCH", url, { csrf, body: d });
+      message("Draft saved for this order.");
+    } catch (e) {
+      message(errorMessage(e));
+    } finally {
+      saving(false);
+    }
+  }
+  return (
+    <section className="min-w-0 space-y-4 rounded-xl border bg-white p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <ReceiptText size={19} />
+            Invoice &amp; packing slip
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {s.shop} · {d.number}
+          </p>
+        </div>
+        <Button onClick={() => expand(!open)} aria-expanded={open}>
+          {open ? "Close editor" : "Edit invoice"}
+        </Button>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={priced}
+          onChange={(e) => setPriced(e.target.checked)}
+        />
+        Include prices and order total on this copy
+      </label>
+      {open && (
+        <fieldset disabled={busy} className="invoice-editor min-w-0 space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Edits apply only to this bill. Use your own invoice sequence. Check
+            tax rates, HSN and customer details before issuing.
+          </p>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {field("number", "Invoice number", "text", 16)}
+            {field("date", "Invoice date", "date")}
+            {field("memo", "Memo")}
+            {field("mobile", "Customer phone", "tel")}
+            {field("buyer", "Customer name")}
+            <div className="col-span-2">
+              {field("address", "Customer address")}
+            </div>
+            {field("gstin", "Customer GSTIN", "text", 15)}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label>
+              <span>Tax on rates before GST</span>
+              <select
+                value={d.tax}
+                onChange={(e) => update({ tax: e.target.value })}
+              >
+                <option value="split">Split GST · CGST + SGST</option>
+                <option value="igst">IGST</option>
+                <option value="none">No added GST</option>
+              </select>
+            </label>
+            <label>
+              <span>Rounding</span>
+              <select
+                value={d.rounding}
+                onChange={(e) => update({ rounding: e.target.value })}
+              >
+                <option value="rupee">Nearest rupee</option>
+                <option value="exact">Keep paise</option>
+              </select>
+            </label>
+            {field("hamali", "Hamali (₹, added after tax)", "number")}
+          </div>
+          {d.lines.map((l, i) => (
+            <div
+              key={l.id}
+              className="space-y-3 rounded-lg border bg-slate-50 p-3"
+            >
+              <div className="flex justify-between gap-3 text-sm font-semibold">
+                <span>
+                  {i + 1}.{" "}
+                  {order.items.find((x) => x.id === l.id)?.product_name}
+                </span>
+                <span>
+                  {t.lines[i].valid
+                    ? formatINR(t.lines[i].total / 100)
+                    : "Check values"}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+                <div className="col-span-2">
+                  {cell(i, "label", "Particular", "text")}
+                </div>
+                <div className="col-span-2">
+                  {cell(i, "pack", "Pack", "text")}
+                </div>
+                {cell(i, "hsn", "HSN", "text")}
+                {cell(i, "mrp", "MRP (₹)")}
+              </div>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                {cell(i, "qty", "Quantity")}
+                {cell(i, "rate", "Rate (₹)")}
+                {cell(i, "gst", "GST %")}
+                {cell(i, "free", "Free units")}
+                {cell(i, "discount", "Line discount (₹)")}
+              </div>
+            </div>
+          ))}
+          {field("note", "Slip note", "text", 240)}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-semibold">Print preview</h3>
+            <Button variant="outline" onClick={() => update(initial(order))}>
+              Reset to original order
+            </Button>
+          </div>
+          <div className="invoice-preview">
+            <InvoicePaper {...view} />
+          </div>
+        </fieldset>
+      )}
+      {!t.valid && (
+        <p role="alert" className="text-sm text-red-700">
+          Check customer name, date and invoice number (1–16 letters, digits, /
+          or -). Use positive whole quantities and nonnegative prices with up to
+          two decimals. Discounts cannot exceed the line value.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        <div>
+          <strong>
+            {priced
+              ? "Invoice total " + (t.valid ? formatINR(t.total / 100) : "—")
+              : "Packing slip · " + t.qty + " units"}
+          </strong>
+          <p role="status" className="text-xs text-muted-foreground">
+            {msg}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {open && (
+            <Button
+              variant="outline"
+              disabled={busy || !t.valid || !csrf}
+              onClick={save}
+            >
+              {busy ? "Saving…" : "Save draft"}
+            </Button>
+          )}
+          <Button disabled={!t.valid || busy} onClick={() => window.print()}>
+            <Printer size={16} />
+            Print or save PDF
+          </Button>
+        </div>
+      </div>
+      {createPortal(
+        <div id="order-slip" aria-hidden="true">
+          {t.valid && <InvoicePaper {...view} />}
+        </div>,
+        document.body,
+      )}
+    </section>
+  );
 }

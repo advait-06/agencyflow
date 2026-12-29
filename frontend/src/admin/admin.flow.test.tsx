@@ -206,20 +206,33 @@ describe("customers", () => {
   });
 });
 
-it("prints only the selected order slip with optional pricing and note", async () => {
+it("edits the invoice independently and can still print an unpriced slip", async () => {
   installAdminMock();
   signedInAdmin();
   const user = userEvent.setup();
   renderAdmin("/admin/orders/o-1");
-  const toggle = await screen.findByRole("checkbox", { name: /Include prices/ });
+  await user.click(await screen.findByRole("button",{name:"Edit invoice"}));
   const slip = document.querySelector("#order-slip")!;
-  expect(slip).toHaveTextContent("Packing slip");
-  expect(slip).not.toHaveTextContent("₹");
-  await user.click(toggle);
-  expect(slip).toHaveTextContent("₹2,400.00");
-  await user.type(screen.getByLabelText("Slip note"), "Deliver before noon");
+  expect(slip).toHaveTextContent("3938.00");
+  await user.selectOptions(screen.getByLabelText("Rounding"),"exact");
+  expect(slip).toHaveTextContent("3937.50");
+  const qty = screen.getAllByLabelText("Quantity")[0];
+  const rate = screen.getAllByLabelText("Rate (₹)")[0];
+  await user.clear(qty);
+  expect(screen.getByRole("button",{name:"Print or save PDF"})).toBeDisabled();
+  await user.type(qty,"3");
+  await user.clear(rate);
+  await user.type(rate,"100");
+  await user.type(screen.getByLabelText("Slip note"),"Deliver before noon");
   expect(slip).toHaveTextContent("Deliver before noon");
-  const print = vi.spyOn(window, "print").mockImplementation(() => {});
-  await user.click(screen.getByRole("button", { name: "Print or save PDF" }));
+  expect(slip).toHaveTextContent("1732.50");
+  await user.click(screen.getByRole("button",{name:"Save draft"}));
+  expect(await screen.findByText("Draft saved for this order.")).toBeInTheDocument();
+  await user.click(screen.getByRole("checkbox", { name: /Include prices/ }));
+  expect(slip).toHaveTextContent("Packing slip");
+  expect(slip).not.toHaveTextContent("1732.50");
+  expect(slip).not.toHaveTextContent("IFSC");
+  const print = vi.spyOn(window,"print").mockImplementation(()=>{});
+  await user.click(screen.getByRole("button",{name:"Print or save PDF"}));
   expect(print).toHaveBeenCalledOnce();
 });
