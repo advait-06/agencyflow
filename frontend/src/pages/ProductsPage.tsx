@@ -8,7 +8,7 @@ export default function ProductsPage() {
   return (
     <div className="space-y-6 py-6">
       <h1 className="text-2xl font-bold md:text-3xl">{q ? `Results for “${q}”` : "All products"}</h1>
-      <ProductBrowser scope={{}} showAgencyFilter emptyTitle={q ? "Nothing matched your search" : "No products yet"} />
+      <ProductBrowser scope={{}} emptyTitle={q ? "Nothing matched your search" : "No products yet"} />
     </div>
   );
 }

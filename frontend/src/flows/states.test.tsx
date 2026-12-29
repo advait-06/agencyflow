@@ -14,21 +14,21 @@ function renderApp(path = "/") {
 }
 
 describe("loading, empty, error and not-found states", () => {
-  it("shows a loading state first, then the agencies", async () => {
+  it("shows a loading state first, then all products", async () => {
     installApiMock();
     renderApp("/");
     expect(screen.getAllByRole("status", { name: "Loading" }).length).toBeGreaterThan(0);
-    expect(await within(await screen.findByRole("region", { name: "Shop by agency" })).findByRole("link", { name: /Kisan Oils/ })).toBeInTheDocument();
+    expect(await screen.findByRole("list",{name:"Product results"})).toBeInTheDocument();
   });
 
   it("offers a retry when a section fails, and recovers", async () => {
     const user = userEvent.setup();
-    installApiMock({ agencyFailures: 1 });
-    renderApp("/");
+    installApiMock({ productFailures: 1 });
+    renderApp("/products");
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText(/trouble right now/i)).toBeInTheDocument();
     await user.click(within(alert).getByRole("button", { name: "Try again" }));
-    expect(await within(await screen.findByRole("region", { name: "Shop by agency" })).findByRole("link", { name: /Kisan Oils/ })).toBeInTheDocument();
+    expect(await screen.findByRole("list",{name:"Product results"})).toBeInTheDocument();
   });
 
   it("shows a helpful empty result for a search with no matches", async () => {

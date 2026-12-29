@@ -8,19 +8,19 @@ export function QuantityStepper({
   value,
   onChange,
   label,
-  disabled = false,
+  max=MAX_QUANTITY,disabled = false,
 }: {
   value: number;
   onChange: (next: number) => void;
   label: string;
-  disabled?: boolean;
+  max?:number;disabled?: boolean;
 }) {
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
 
   function commit(raw: string) {
     const parsed = Number(raw.replace(/\D/g, ""));
-    const next = clampQuantity(parsed || 1);
+    const next = Math.min(max,clampQuantity(parsed || 1));
     setDraft(String(next));
     if (next !== value) onChange(next);
   }
@@ -56,7 +56,7 @@ export function QuantityStepper({
         size="icon"
         className="rounded-none"
         aria-label={`Increase ${label}`}
-        disabled={disabled || value >= MAX_QUANTITY}
+        disabled={disabled || value >= Math.min(max,MAX_QUANTITY)}
         onClick={() => onChange(clampQuantity(value + 1))}
       >
         <Plus className="h-4 w-4" aria-hidden="true" />

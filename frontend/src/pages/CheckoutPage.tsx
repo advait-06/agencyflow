@@ -5,6 +5,7 @@ import { catalog } from "@/lib/catalog";
 import { errorMessage } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { groupByAgency } from "@/lib/cartState";
+import {describe,estimate} from "@/lib/offers"
 import { useStore } from "@/lib/store";
 import { formatINR, normalizeMobile, unitsText } from "@/lib/format";
 import { Alert } from "@/components/ui/alert";
@@ -68,7 +69,7 @@ export default function CheckoutPage() {
         shop_name: shopName.trim(),
         mobile: normalizedMobile,
         client_request_id: requestId,
-        items: lines.map((line) => ({ variant_id: line.variantId, quantity: line.quantity })),
+        items: lines.map((line) => ({ variant_id: line.variantId, quantity: line.quantity,...(line.offer && line.quantity>=line.offer.buy ? {scheme:[line.offer.buy,line.offer.percent,line.offer.gift,line.offer.free].join("/")}:{}) })),
       }, undefined, customer.csrf ?? undefined);
       clear();
       navigate(`/orders/${encodeURIComponent(order.order_number)}`, { replace: true, state: { order } });
@@ -133,7 +134,7 @@ export default function CheckoutPage() {
                   <li key={line.variantId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                     <span>
                       <span className="font-medium">{line.productName}</span>{" "}
-                      <span className="text-muted-foreground">· {line.variantName}</span>
+                      <span className="text-muted-foreground">· {line.variantName}{line.offer&&<small className="block text-emerald-700">{describe(line.offer)}{line.quantity>=line.offer.buy?" · Applied":""}</small>}</span>
                     </span>
                     <span className="font-medium">{unitsText(line.quantity, line.sellAs)}</span>
                   </li>
@@ -175,7 +176,7 @@ export default function CheckoutPage() {
           </div>
           {config?.show_order_total && <div className="flex justify-between gap-3 font-semibold">
             <dt>Estimated total</dt>
-            <dd>{formatINR(lines.reduce((sum, line) => sum + Math.round(Number(line.unitPrice) * 100) * line.quantity, 0) / 100)}</dd>
+            <dd>{formatINR(lines.reduce(estimate,0) / 100)}</dd>
           </div>}
         </dl>
         <p className="mt-3 text-xs text-muted-foreground">Your order is recorded as pending until the store confirms it.</p>

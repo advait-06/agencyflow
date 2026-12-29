@@ -12,8 +12,29 @@ export async function catalog({ db, q, name, method }) {
  json_build_object('id',c.id,'name',c.name,'slug',c.slug) category,
  case when b.id is not null then json_build_object('name',b.name,'id',b.id) end brand,
  case when s.id is not null then json_build_object('id',s.id,'name',s.name,'slug',s.slug) end subcategory,
- (select json_agg(json_build_object('id',v.id,'name',v.name,'sell_as',v.sell_as,'pack_contents',v.pack_contents,'unit_price',v.unit_price::text,'image_url',v.image_url,'is_available',v.is_available) order by v.sort_order,v.name) from product_variants v where v.is_active and v.product_id=p.id) variants
+ (select json_agg(json_build_object('id',v.id,'name',v.name,'sell_as',v.sell_as,'pack_contents',v.pack_contents,'unit_price',v.unit_price::text,'image_url',v.image_url,'stock',v.stock,'offer',v.offer,'is_available',v.is_available and v.stock>0) order by v.sort_order,v.name) from product_variants v where v.is_active and v.product_id=p.id) variants
  from ${joins} where ${visible} and exists(select from product_variants v where v.product_id=p.id and v.is_active) order by p.created_at desc`);
+  for (const p of products)
+    p.is_available = p.is_available && p.variants.some((v) => v.is_available);
+  const packs = new Map(
+    products.flatMap((p) => p.variants.map((v) => [v.id, { p, v }])),
+  );
+  for (const { p, v } of packs.values()) {
+    const o = v.offer;
+    if (!o) continue;
+    const gift = packs.get(o.gift);
+    if (
+      !p.is_available ||
+      !v.is_available ||
+      v.stock < o.buy ||
+      (o.gift &&
+        (!gift?.p.is_available ||
+          !gift.v.is_available ||
+          gift.v.stock < o.free + (o.gift === v.id ? o.buy : 0)))
+    )
+      v.offer = null;
+    else if (gift) o.label = gift.p.name + " · " + gift.v.name;
+  }
   if (type === "products") {
     if (id) return found(products.find((p) => p.id === id));
     const list = products.filter(
@@ -89,9 +110,9 @@ const fields = {
   categories: "name description parent_id is_active sort_order",
   brands: "name agency_id description logo_url is_active",
   products:
-    "name agency_id category_id brand_id subcategory_id description image_url is_active is_available is_featured",
+    "name agency_id category_id brand_id subcategory_id description image_url gst_rate is_active is_available is_featured",
   variants:
-    "name sell_as pack_contents unit_price image_url is_active is_available sort_order",
+    "name sell_as pack_contents unit_price stock offer image_url is_active is_available sort_order",
 };
 export async function manage({ name, method, b, db, q, res, user }) {
   let [kind, id, action] = name.split("/");
@@ -119,7 +140,7 @@ export async function manage({ name, method, b, db, q, res, user }) {
       };
     let list = await db.rows(
       kind === "products"
-        ? `select p.*,a.name agency_name,c.name category_name,b.name brand_name,s.name subcategory_name,(select count(*)::int from product_variants where product_id=p.id) variant_count from ${joins} order by p.created_at desc`
+        ? `select p.*,a.name agency_name,c.name category_name,b.name brand_name,s.name subcategory_name,(select count(*)::int from product_variants where product_id=p.id) variant_count,(select coalesce(sum(stock),0)::int from product_variants where product_id=p.id and is_active and is_available) units_available from ${joins} order by p.created_at desc`
         : kind === "variants"
           ? "select v.*,p.name product_name,p.agency_id,a.name agency_name from product_variants v join products p on p.id=v.product_id join agencies a on a.id=p.agency_id order by v.created_at desc"
           : "select * from " + table + " order by name",
@@ -161,8 +182,58 @@ export async function manage({ name, method, b, db, q, res, user }) {
       .map((k) => [k, b[k]]),
   );
   if (!id || data.name !== undefined) data.name = clean(b.name, 180);
+  if (data.gst_rate !== undefined)
+    need(
+      /^\d{1,3}(\.\d{1,2})?$/.test(data.gst_rate) &&
+        Number(data.gst_rate) <= 100,
+    );
+  if (data.stock !== undefined) {
+    need(
+      Number.isInteger(data.stock) &&
+        data.stock >= 0 &&
+        data.stock <= 2147483647,
+    );
+    if (id)
+      need(
+        b.previous_stock === old.stock,
+        409,
+        "Stock changed. Reload the product before editing stock.",
+      );
+  }
+  if (data.offer != null) {
+    const { buy, percent, gift, free } = data.offer;
+    const count = (n) => Number.isInteger(n) && n > 0 && n <= 999;
+    need(count(buy));
+    if (percent != null) {
+      need(count(percent) && percent < 100);
+      data.offer = { buy, percent };
+    } else {
+      need(
+        count(free) &&
+          free <= 99 &&
+          (await db.one("select id from product_variants where id=$1", [gift])),
+      );
+      data.offer = { buy, gift, free };
+    }
+  }
+  if (data.image_url?.startsWith?.("data:image/jpeg;base64,")) {
+    const encoded = data.image_url.slice(23),
+      bytes = Buffer.from(encoded, "base64");
+    need(
+      bytes.length <= 145000 &&
+        bytes.subarray(0, 3).toString("hex") === "ffd8ff" &&
+        bytes.subarray(-2).toString("hex") === "ffd9",
+    );
+    const key = token();
+    await db.rows("insert into app_settings(key,value) values($1,$2)", [
+      "photo:" + key,
+      bytes.toString("base64"),
+    ]);
+    data.image_url = "/api/images/" + key;
+  }
   for (const k of ["image_url", "logo_url"])
-    if (data[k]) need(/^https:\/\//i.test(data[k]));
+    if (data[k] && !/^\/api\/images\/[a-f0-9]{64}$/.test(data[k]))
+      need(/^https:\/\//i.test(data[k]));
   if (!id) {
     res.status(201);
     if (["agencies", "brands", "categories"].includes(kind))

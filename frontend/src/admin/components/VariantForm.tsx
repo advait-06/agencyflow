@@ -1,3 +1,5 @@
+import {Photo} from "./Photo"
+import {Scheme} from "./Scheme"
 import { useEffect, useState, type FormEvent } from "react";
 import { adminApi } from "../adminApi";
 import { useAdminSession } from "../session";
@@ -13,12 +15,12 @@ import { Alert } from "@/components/ui/alert";
 export const SELLING_UNITS = ["Box", "Carton", "Tin", "Case", "Bag", "Bottle", "Pouch", "Jar", "Drum"];
 const PRICE = /^\d{1,10}(\.\d{1,2})?$/;
 
-interface Draft { name: string; sell_as: string; pack_contents: string; unit_price: string; image_url: string; is_active: boolean; is_available: boolean; sort_order: number }
+interface Draft { stock:string;offer:VariantRow["offer"]; name: string; sell_as: string; pack_contents: string; unit_price: string; image_url: string; is_active: boolean; is_available: boolean; sort_order: number }
 
 function toDraft(variant: VariantRow | null): Draft {
   return variant
-    ? { name: variant.name, sell_as: variant.sell_as, pack_contents: variant.pack_contents, unit_price: variant.unit_price, image_url: variant.image_url ?? "", is_active: variant.is_active, is_available: variant.is_available, sort_order: variant.sort_order }
-    : { name: "", sell_as: "Box", pack_contents: "", unit_price: "", image_url: "", is_active: true, is_available: true, sort_order: 0 };
+    ? { stock:String(variant.stock??0),offer:variant.offer??null,name: variant.name, sell_as: variant.sell_as, pack_contents: variant.pack_contents, unit_price: variant.unit_price, image_url: variant.image_url ?? "", is_active: variant.is_active, is_available: variant.is_available, sort_order: variant.sort_order }
+    : { stock:"0",offer:null,name: "", sell_as: "Box", pack_contents: "", unit_price: "", image_url: "", is_active: true, is_available: true, sort_order: 0 };
 }
 
 /** Create or edit one selling size. A changed price is recorded in the price history by the server. */
@@ -43,7 +45,9 @@ export function VariantForm({ productId, variant, open, onClose, onSaved }: { pr
     if (!draft.sell_as.trim()) return setError("Choose the unit you sell in, for example Box.");
     if (!draft.pack_contents.trim()) return setError("Describe the pack contents, for example 12 × 1 L pouches.");
     if (!PRICE.test(draft.unit_price.trim()) || Number(draft.unit_price) <= 0) return setError("Enter a price per unit greater than zero, with at most two decimal places.");
-    const body: VariantInput = {
+    if(!/^\d+$/.test(draft.stock))return setError("Enter stock as a whole number.")
+    if(draft.offer&&(!draft.offer.buy||!(draft.offer.percent||(draft.offer.gift&&draft.offer.free))))return setError("Complete the offer details.")
+    const body: VariantInput = { offer:draft.offer,...(!variant||variant.stock!==+draft.stock?{stock:+draft.stock,previous_stock:variant?.stock}:{}),
       name: draft.name.trim(), sell_as: draft.sell_as.trim(), pack_contents: draft.pack_contents.trim(),
       unit_price: draft.unit_price.trim(), image_url: draft.image_url.trim() || null, is_active: draft.is_active,
       is_available: draft.is_available, sort_order: draft.sort_order,
@@ -85,12 +89,16 @@ export function VariantForm({ productId, variant, open, onClose, onSaved }: { pr
         <Field id="vf-pack" label="Pack contents" hint="For example 12 × 1 L pouches.">
           <TextInput id="vf-pack" value={draft.pack_contents} onChange={(e) => setDraft({ ...draft, pack_contents: e.target.value })} />
         </Field>
-        <Field id="vf-image" label="Image URL (optional)" hint="Must start with https:// (or http://).">
-          <TextInput id="vf-image" value={draft.image_url} onChange={(e) => setDraft({ ...draft, image_url: e.target.value })} />
+        <Field id="stock" label="Stock on hand" hint="Whole selling units. Zero means out of stock."><TextInput id="stock" type="number" min="0" value={draft.stock} onChange={e=>setDraft({...draft,stock:e.target.value})}/></Field>
+        <Scheme value={draft.offer??null} change={offer=>setDraft({...draft,offer})}/>
+        <Photo change={image_url=>setDraft(d=>({...d,image_url}))}/>
+        {draft.image_url&&<img className="h-20 object-contain" src={draft.image_url} alt="Size preview"/>}
+        <Field id="vf-image" label="Image URL (optional)" hint="Overrides the product photo. Use HTTPS for links.">
+          <TextInput id="vf-image" value={draft.image_url.startsWith("data:")?"":draft.image_url} onChange={(e) => setDraft({ ...draft, image_url: e.target.value })} />
         </Field>
         <div className="grid gap-3 sm:grid-cols-3">
           <Check id="vf-active" label="Active" checked={draft.is_active} onChange={(v) => setDraft({ ...draft, is_active: v })} />
-          <Check id="vf-avail" label="In stock" checked={draft.is_available} onChange={(v) => setDraft({ ...draft, is_available: v })} />
+          <Check id="vf-avail" label="Allow sales" checked={draft.is_available} onChange={(v) => setDraft({ ...draft, is_available: v })} />
           <Field id="vf-order" label="Order"><TextInput id="vf-order" type="number" min={0} value={String(draft.sort_order)} onChange={(e) => setDraft({ ...draft, sort_order: Number(e.target.value) || 0 })} /></Field>
         </div>
         {error && <Alert tone="error">{error}</Alert>}

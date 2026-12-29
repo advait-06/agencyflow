@@ -1,3 +1,4 @@
+import {describe,estimate} from "@/lib/offers"
 import { useStore } from "@/lib/store";
 import { Link } from "react-router-dom";
 import { ShoppingCart } from "lucide-react";
@@ -60,7 +61,7 @@ export default function CartPage() {
 }
 
 function CartLineRow({ line, onQuantity, onRemove }: { line: CartLine; onQuantity: (quantity: number) => void; onRemove: () => void }) {
-  const label = `${line.productName} ${line.variantName}`;
+  const label = `${line.productName} ${line.variantName}{line.offer&&<small className="block text-emerald-700">{describe(line.offer)}{line.quantity>=line.offer.buy?" · Applied":""}</small>}`;
   return (
     <li className="flex gap-3 p-3 sm:gap-4 sm:p-4">
       <ProductImage src={line.imageUrl} alt={line.productName} className="h-16 w-16 shrink-0 rounded-md sm:h-20 sm:w-20" />
@@ -70,13 +71,13 @@ function CartLineRow({ line, onQuantity, onRemove }: { line: CartLine; onQuantit
         </Link>
         {line.brandName && <p className="text-xs text-muted-foreground">{line.brandName}</p>}
         <p className="text-sm">
-          {line.variantName} <span className="text-muted-foreground">· {line.packContents}</span>
+          {line.variantName}{line.offer&&<small className="block text-emerald-700">{describe(line.offer)}{line.quantity>=line.offer.buy?" · Applied":""}</small>} <span className="text-muted-foreground">· {line.packContents}</span>
         </p>
         <p className="text-sm text-muted-foreground">
           <span className="font-medium text-price">{formatINR(line.unitPrice)}</span> per {line.sellAs}
         </p>
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <QuantityStepper value={line.quantity} onChange={onQuantity} label={label} />
+          <QuantityStepper max={line.stock} value={line.quantity} onChange={onQuantity} label={label} />
           <span className="text-sm text-muted-foreground">{unitsText(line.quantity, line.sellAs)}</span>
           <Button variant="link" size="sm" className="px-0" aria-label={`Remove ${label}`} onClick={onRemove}>
             Remove
@@ -109,7 +110,7 @@ function CartSummaryCard({ summary }: { summary: CartSummary }) {
         </div>
         {config?.show_order_total && <div className="flex justify-between gap-2 font-bold">
           <dt>Estimated total</dt>
-          <dd>{formatINR(lines.reduce((sum, line) => sum + Math.round(Number(line.unitPrice) * 100) * line.quantity, 0) / 100)}</dd>
+          <dd>{formatINR(lines.reduce(estimate,0) / 100)}</dd>
         </div>}
       </dl>
       <p className="mt-3 text-xs text-muted-foreground">

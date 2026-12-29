@@ -75,7 +75,7 @@ run("live backend: customer marketplace flow", () => {
       }, token);
       expect(product.status).toBe(201);
       const variant = await call("POST", `/api/admin/products/${product.data.id}/variants`, {
-        name: "1 L pouch", sell_as: "Box", pack_contents: "12 × 1 L pouches", unit_price: price,
+        name: "1 L pouch", sell_as: "Box", pack_contents: "12 × 1 L pouches", unit_price: price, stock:100,
       }, token);
       expect(variant.status).toBe(201);
       ids[`agency${key}`] = agency.data.slug;
@@ -170,7 +170,7 @@ run("live backend: admin order management", () => {
       agency_id: agency.data.id, category_id: category.data.id, name: `Mustard Oil ${unique}`,
     }, token);
     const variant = await call("POST", `/api/admin/products/${product.data.id}/variants`, {
-      name: "5 L jar", sell_as: "Box", pack_contents: "4 × 5 L jars", unit_price: "2100.00",
+      name: "5 L jar", sell_as: "Box", pack_contents: "4 × 5 L jars", unit_price: "2100.00", stock:100,
     }, token);
     productVariant = variant.data.id;
     agencySlug = agency.data.slug;

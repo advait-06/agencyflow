@@ -32,6 +32,7 @@ export interface AdminOrderLine {
   variant_name: string;
   sell_as: string;
   pack_contents: string;
+  gst_rate?: string;
   unit_price: string;
   quantity: number;
   line_amount: string;
@@ -170,6 +171,8 @@ export interface CategoryRow {
 }
 
 export interface ProductRow {
+  units_available?:number;
+  gst_rate?: string;
   id: string;
   agency_id: string;
   agency_name: string;
@@ -191,6 +194,7 @@ export interface ProductRow {
 }
 
 export interface ProductInput {
+  gst_rate?: string;
   agency_id: string;
   category_id: string;
   subcategory_id?: string | null;
@@ -204,11 +208,13 @@ export interface ProductInput {
 }
 
 export interface VariantRow {
+  stock?: number; offer?: import("@/lib/offers").Offer|null;
   id: string;
   product_id: string;
   name: string;
   sell_as: string;
   pack_contents: string;
+  gst_rate?: string;
   unit_price: string;
   image_url: string | null;
   is_active: boolean;
@@ -221,9 +227,11 @@ export interface VariantRow {
 }
 
 export interface VariantInput {
+  stock?: number;previous_stock?:number;offer?:import("@/lib/offers").Offer|null;
   name: string;
   sell_as: string;
   pack_contents: string;
+  gst_rate?: string;
   unit_price: string;
   image_url?: string | null;
   is_active?: boolean;
@@ -239,6 +247,7 @@ export interface VariantListRow {
   name: string;
   sell_as: string;
   pack_contents: string;
+  gst_rate?: string;
   unit_price: string;
   is_active: boolean;
   is_available: boolean;

@@ -21,7 +21,7 @@ export interface BrowseScope {
 
 interface ProductBrowserProps {
   scope: BrowseScope;
-  showAgencyFilter?: boolean;
+  home?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
 }
@@ -30,15 +30,13 @@ interface ProductBrowserProps {
  * Product grid with filters kept in the URL (so back, refresh and sharing work).
  * It works for any agency or category returned by the API. Nothing is hardcoded.
  */
-export function ProductBrowser({ scope, showAgencyFilter = false, emptyTitle = "No products match", emptyDescription }: ProductBrowserProps) {
+export function ProductBrowser({ scope, home = false, emptyTitle = "No products match", emptyDescription }: ProductBrowserProps) {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const brandId = params.get("brand") ?? "";
   const inStock = params.get("stock") === "1";
   const sort = params.get("sort") === "name" ? "name" : "newest";
-  const agencyParam = params.get("agency") ?? "";
-  const agencySlug = scope.agencySlug ?? (showAgencyFilter && agencyParam ? agencyParam : undefined);
-
+  const agencySlug = scope.agencySlug;
   const query: ProductQuery = {
     q: q || undefined,
     agency_slug: agencySlug,
@@ -65,7 +63,7 @@ export function ProductBrowser({ scope, showAgencyFilter = false, emptyTitle = "
     setStatus("loading");
     setError(null);
     catalog
-      .products({ ...JSON.parse(key), limit: PAGE_SIZE, offset }, controller.signal)
+      .products({ ...JSON.parse(key), limit: home?100:PAGE_SIZE, offset }, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
         setItems((previous) => (offset === 0 ? result.items : [...previous, ...result.items]));
@@ -78,11 +76,12 @@ export function ProductBrowser({ scope, showAgencyFilter = false, emptyTitle = "
         setStatus("error");
       });
     return () => controller.abort();
-  }, [key, offset, retryTick]);
+  }, [key, offset, retryTick,home]);
+  useEffect(()=>{
+    if(home&&status==="success"&&items.length>0&&items.length<total)setPage({key,offset:items.length})
+  },[home,status,items,total,key]);
 
   const brands = useAsync((signal) => catalog.brands(agencySlug, signal), [agencySlug]);
-  const agencies = useAsync((signal) => (showAgencyFilter ? catalog.agencies(signal) : Promise.resolve([])), [showAgencyFilter]);
-
   function setParam(name: string, value: string) {
     setParams(
       (previous) => {
@@ -95,26 +94,14 @@ export function ProductBrowser({ scope, showAgencyFilter = false, emptyTitle = "
     );
   }
 
-  const hasFilters = Boolean(brandId || inStock || sort !== "newest" || agencyParam);
+  const hasFilters = Boolean(brandId || inStock || sort !== "newest");
   const loadingFirstPage = status === "loading" && offset === 0;
   // Not tied to status, so the button can show its own loading state while the next page loads.
-  const hasMore = items.length > 0 && items.length < total;
+  const hasMore = !home && items.length > 0 && items.length < total;
 
   return (
     <section aria-label="Products" className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        {showAgencyFilter && (
-          <FilterSelect
-            id="filter-agency"
-            label="Agency"
-            value={agencyParam}
-            onChange={(value) => setParam("agency", value)}
-            options={[
-              { value: "", label: "All agencies" },
-              ...(agencies.data ?? []).map((agency) => ({ value: agency.slug, label: agency.name })),
-            ]}
-          />
-        )}
         <FilterSelect
           id="filter-brand"
           label="Brand"

@@ -10,7 +10,7 @@ export function clampQuantity(value: number): number {
 /** Builds a cart line from the product and variant the customer chose. */
 export function toCartLine(product: CatalogProduct, variant: CatalogVariant, quantity: number): CartLine {
   return {
-    variantId: variant.id,
+    variantId: variant.id,stock:variant.stock,offer:variant.offer,
     productId: product.id,
     productName: product.name,
     brandName: product.brand?.name ?? null,
@@ -39,7 +39,7 @@ export function cartReducer(lines: CartLine[], action: CartAction): CartLine[] {
       if (!existing) return [...lines, { ...action.line, quantity: clampQuantity(action.line.quantity) }];
       return lines.map((line) =>
         line.variantId === action.line.variantId
-          ? { ...line, quantity: clampQuantity(line.quantity + action.line.quantity) }
+          ? { ...action.line, quantity: Math.min(action.line.stock??MAX_QUANTITY,clampQuantity(line.quantity + action.line.quantity)) }
           : line,
       );
     }

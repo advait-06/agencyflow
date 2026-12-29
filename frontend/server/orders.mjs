@@ -95,8 +95,11 @@ export async function order({ db, method, name, q, b, user, auth, res }) {
   for (const item of b.items) {
     need(
       item &&
-        Object.keys(item).length === 2 &&
+        Object.keys(item).every((k) =>
+          ["variant_id", "quantity", "scheme"].includes(k),
+        ) &&
         typeof item.variant_id === "string" &&
+        /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(item.variant_id) &&
         Number.isInteger(item.quantity) &&
         item.quantity > 0,
     );
@@ -117,15 +120,84 @@ export async function order({ db, method, name, q, b, user, auth, res }) {
     );
     return confirm(db, existing);
   }
-  const items = await db.rows(
-    `select p.id product_id,a.id agency_id,v.id variant_id,a.name agency_name_snapshot,p.name product_name_snapshot,b.name brand_snapshot,v.name variant_name_snapshot,v.sell_as sell_as_snapshot,v.pack_contents pack_contents_snapshot,v.unit_price unit_price_snapshot from ${joins} join product_variants v on v.product_id=p.id where ${visible} and p.is_available and v.is_active and v.is_available and v.id=any($1::uuid[]) for share of p,v,a,c`,
-    [[...lines.keys()]],
+  const ids = new Set(lines.keys());
+  for (const { offer } of await db.rows(
+    "select offer from product_variants where id=any($1::uuid[])",
+    [[...ids]],
+  ))
+    if (offer?.gift) ids.add(offer.gift);
+  const packs = await db.rows(
+    `select p.gst_rate,v.stock,v.offer,p.id product_id,a.id agency_id,v.id variant_id,a.name agency_name_snapshot,p.name product_name_snapshot,b.name brand_snapshot,v.name variant_name_snapshot,v.sell_as sell_as_snapshot,v.pack_contents pack_contents_snapshot,v.unit_price unit_price_snapshot from ${joins} join product_variants v on v.product_id=p.id where ${visible} and p.is_available and v.is_active and v.is_available and v.id=any($1::uuid[]) order by v.id for update of v for share of p,a,c`,
+    [[...ids]],
   );
-  need(
-    items.length === lines.size,
-    422,
-    "Some products are no longer available",
-  );
+  const items = [],
+    gifts = new Map();
+  for (const [id, quantity] of lines) {
+    const pack = packs.find((p) => p.variant_id === id);
+    need(pack, 422, "Some products are no longer available");
+    const { stock, offer, ...item } = pack;
+    const expected = b.items.find((i) => i.variant_id === id).scheme;
+    if (expected !== undefined) {
+      const gift = packs.find((p) => p.variant_id === offer?.gift);
+      need(
+        offer &&
+          quantity >= offer.buy &&
+          expected ===
+            [offer.buy, offer.percent, offer.gift, offer.free].join("/") &&
+          (!offer.gift ||
+            gift?.stock >= offer.free + (id === offer.gift ? offer.buy : 0)),
+        422,
+        "Offer changed or sold out. Remove this size from the cart and add it again.",
+      );
+    }
+    if (offer && quantity >= offer.buy) {
+      if (offer.percent) {
+        const cents = BigInt(item.unit_price_snapshot.replace(".", ""));
+        const net = (cents * BigInt(100 - offer.percent) + 50n) / 100n;
+        item.unit_price_snapshot =
+          String(net / 100n) + "." + String(net % 100n).padStart(2, "0");
+      } else {
+        const gift = packs.find((p) => p.variant_id === offer.gift);
+        if (
+          gift &&
+          gift.stock >= offer.free + (id === offer.gift ? offer.buy : 0)
+        )
+          gifts.set(
+            offer.gift,
+            (gifts.get(offer.gift) || 0) +
+              Math.floor(quantity / offer.buy) * offer.free,
+          );
+      }
+    }
+    items.push({ ...item, quantity });
+  }
+  for (const { stock, offer, ...pack } of packs) {
+    const free = gifts.get(pack.variant_id) || 0;
+    const used = (lines.get(pack.variant_id) || 0) + free;
+    need(
+      used <= stock && free <= 99999,
+      422,
+      pack.product_name_snapshot +
+        " · " +
+        pack.variant_name_snapshot +
+        ": " +
+        stock +
+        " available. Reduce quantity including any free units.",
+    );
+    if (free)
+      items.push({
+        ...pack,
+        quantity: free,
+        unit_price_snapshot: "0.00",
+        variant_name_snapshot:
+          "Free · " + pack.variant_name_snapshot.slice(0, 110),
+      });
+    if (used)
+      await db.rows("update product_variants set stock=stock-$1 where id=$2", [
+        used,
+        pack.variant_id,
+      ]);
+  }
   const customer = await db.one(
     `insert into customers(id,mobile_normalized,shop_name,first_order_at,last_order_at) values(gen_random_uuid(),$1,$2,now(),now()) on conflict(mobile_normalized) do update set first_order_at=coalesce(customers.first_order_at,now()),last_order_at=now() returning id`,
     [phone, shop],
@@ -137,18 +209,19 @@ export async function order({ db, method, name, q, b, user, auth, res }) {
     shop_name_snapshot: shop,
     mobile_snapshot: phone,
     item_count: items.length,
-    total_units: [...lines.values()].reduce((a, b) => a + b, 0),
+    total_units: items.reduce((a, b) => a + b.quantity, 0),
     internal_value: 0,
     client_request_id: key,
   });
   for (const i of items) {
-    const quantity = lines.get(i.variant_id);
+    const quantity = i.quantity;
     need(quantity);
     const cents =
       BigInt(i.unit_price_snapshot.replace(".", "")) * BigInt(quantity);
     await db.write("order_items", {
       ...i,
       order_id: created.id,
+      reserved: true,
       quantity,
       line_amount:
         String(cents / 100n) + "." + String(cents % 100n).padStart(2, "0"),
@@ -199,6 +272,16 @@ export async function adminOrders({ db, method, q, name, b, user }) {
       422,
       "Order cannot move from " + old.status + " to " + b.status,
     );
+    if (b.status === "cancelled") {
+      for (const row of await db.rows(
+        "select variant_id,sum(quantity) units from order_items where order_id=$1 and reserved group by variant_id order by variant_id",
+        [id],
+      ))
+        await db.rows(
+          "update product_variants set stock=stock+$1 where id=$2",
+          [row.units, row.variant_id],
+        );
+    }
     await db.write("orders", { status: b.status }, id);
     await db.rows(
       "insert into order_status_events(order_id,from_status,to_status,changed_by,note) values($1,$2,$3,$4,$5)",
@@ -211,7 +294,7 @@ export async function adminOrders({ db, method, q, name, b, user }) {
   return {
     ...row,
     items: await db.rows(
-      "select id,agency_id,product_id,variant_id,unit_price_snapshot unit_price,line_amount," +
+      "select id,agency_id,product_id,variant_id,gst_rate,unit_price_snapshot unit_price,line_amount," +
         fields +
         " from order_items where order_id=$1",
       [id],

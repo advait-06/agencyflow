@@ -20,13 +20,9 @@ describe("customer browsing and ordering flow", () => {
     const api = installApiMock();
     renderApp("/");
 
-    // Home lists the agencies the API returns. Nothing is hardcoded.
-    await user.click(await within(await screen.findByRole("region", { name: "Shop by agency" })).findByRole("link", { name: /Kisan Oils/ }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Kisan Oils" })).toBeInTheDocument();
-
-    // Product list for this agency, then the product page.
+    expect(screen.queryByRole("combobox",{name:"Agency"})).not.toBeInTheDocument()
     const kisanList = await screen.findByRole("list", { name: "Product results" });
-    await user.click(within(kisanList).getByRole("link", { name: /Sunflower Oil/ }));
+    await user.click(within(within(kisanList).getByText(/Sold by Kisan Oils/).closest("li")!).getByRole("link", { name: /Sunflower Oil/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Sunflower Oil" })).toBeInTheDocument();
     expect(screen.getByText("Sold by")).toBeInTheDocument();
 
@@ -44,10 +40,9 @@ describe("customer browsing and ordering flow", () => {
 
     // Back home, then the second agency, which sells a product with the SAME name.
     await user.click(screen.getByRole("link", { name: "Test Mart" }));
-    await user.click(await within(await screen.findByRole("region", { name: "Shop by agency" })).findByRole("link", { name: /Saffola House/ }));
     const saffolaList = await screen.findByRole("list", { name: "Product results" });
-    expect(within(saffolaList).getAllByRole("link", { name: /Sunflower Oil/ })).toHaveLength(1);
-    await user.click(within(saffolaList).getByRole("link", { name: /Sunflower Oil/ }));
+    expect(within(saffolaList).getAllByRole("link", { name: /Sunflower Oil/ })).toHaveLength(2);
+    await user.click(within(within(saffolaList).getByText(/Sold by Saffola House/).closest("li")!).getByRole("link", { name: /Sunflower Oil/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Sunflower Oil" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Saffola House" }).length).toBeGreaterThan(0); // breadcrumb and "Sold by"
     const bottle = screen.getByRole("heading", { name: "1 L bottle" }).closest("li")!;

@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { calculate, type Draft } from "./invoice";
+import { initial, calculate, type Draft } from "./invoice";
 it("matches the reference calculation with loading charges outside tax", () => {
   const d = {
     buyer: "Sample",
@@ -43,4 +43,21 @@ it("matches the reference calculation with loading charges outside tax", () => {
   expect(calculate(d).total).toBe(6668010);
   d.lines[0].discount = "99999";
   expect(calculate(d).valid).toBe(false);
+});
+
+it("uses each ordered product's GST and preserves zero-rated and free lines", () => {
+  const draft = initial({
+    order_number: "ORD-1",
+    shop_name: "Example",
+    items: ["0", "12.00", "18.00"].map((gst_rate, i) => ({
+      id: String(i),
+      product_name: "Pack",
+      variant_name: i === 2 ? "Free · Box" : "Box",
+      quantity: 1,
+      unit_price: i === 2 ? "0.00" : "100.00",
+      gst_rate,
+    })),
+  } as unknown as Parameters<typeof initial>[0]);
+  expect(draft.lines.map((l) => l.gst)).toEqual(["0", "12.00", "18.00"]);
+  expect(calculate(draft)).toMatchObject({ valid: true, total: 21200 });
 });

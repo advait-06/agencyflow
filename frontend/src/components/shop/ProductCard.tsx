@@ -117,7 +117,7 @@ export function ProductCard({ product }: { product: CatalogProduct }) {
               <output>{quantity}</output>
               <button
                 className="h-full w-10 disabled:opacity-40"
-                disabled={quantity >= MAX_QUANTITY}
+                disabled={quantity >= Math.min(selected.stock??MAX_QUANTITY,MAX_QUANTITY)}
                 aria-label={`Add one ${product.name} ${selected.name}`}
                 onClick={() => cart.setQuantity(selected.id, quantity + 1)}
               >

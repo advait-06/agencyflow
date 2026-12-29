@@ -57,9 +57,9 @@ export function initial(order: AdminOrderDetail): Draft {
     lines: order.items.map((i) => ({
       id: i.id,
       hsn: "",
-      label: i.product_name,
+      label: i.variant_name.startsWith("Free · ") ? i.product_name+" (Free)" : i.product_name,
       pack: i.sell_as + " · " + i.pack_contents,
-      gst: "5",
+      gst: String(i.gst_rate ?? 5),
       mrp: "",
       qty: String(i.quantity),
       free: "",

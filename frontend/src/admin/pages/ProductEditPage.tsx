@@ -1,3 +1,4 @@
+import {Photo} from "../components/Photo"
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Plus, Pencil, History, Trash2 } from "lucide-react";
@@ -17,8 +18,8 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/state/States";
 
-interface Form { agency_id: string; category_id: string; subcategory_id: string; brand_id: string; name: string; description: string; image_url: string; is_active: boolean; is_available: boolean; is_featured: boolean }
-const BLANK: Form = { agency_id: "", category_id: "", subcategory_id: "", brand_id: "", name: "", description: "", image_url: "", is_active: true, is_available: true, is_featured: false };
+interface Form { gst_rate:string; agency_id: string; category_id: string; subcategory_id: string; brand_id: string; name: string; description: string; image_url: string; is_active: boolean; is_available: boolean; is_featured: boolean }
+const BLANK: Form = { gst_rate:"5", agency_id: "", category_id: "", subcategory_id: "", brand_id: "", name: "", description: "", image_url: "", is_active: true, is_available: true, is_featured: false };
 
 /** Create or edit a product, then manage its sizes below. */
 export default function ProductEditPage() {
@@ -44,7 +45,7 @@ export default function ProductEditPage() {
     if (product.status === "success" && product.data) {
       const p = product.data as ProductRow & { variants: VariantRow[] };
       setForm({
-        agency_id: p.agency_id, category_id: p.category_id, subcategory_id: p.subcategory_id ?? "", brand_id: p.brand_id ?? "",
+        gst_rate:p.gst_rate??"5",agency_id: p.agency_id, category_id: p.category_id, subcategory_id: p.subcategory_id ?? "", brand_id: p.brand_id ?? "",
         name: p.name, description: p.description ?? "", image_url: p.image_url ?? "", is_active: p.is_active,
         is_available: p.is_available, is_featured: p.is_featured,
       });
@@ -60,7 +61,8 @@ export default function ProductEditPage() {
     if (!form.agency_id) return setError("Choose the agency that sells this product.");
     if (!form.category_id) return setError("Choose a category.");
     if (form.name.trim().length < 2) return setError("Enter the product name.");
-    const body: ProductInput = {
+    if(!/^\d{1,3}(\.\d{1,2})?$/.test(form.gst_rate)||+form.gst_rate>100)return setError("Enter GST between 0 and 100%.")
+    const body: ProductInput = { gst_rate:form.gst_rate,
       agency_id: form.agency_id, category_id: form.category_id, subcategory_id: form.subcategory_id || null,
       brand_id: form.brand_id || null, name: form.name.trim(), description: form.description.trim() || null,
       image_url: form.image_url.trim() || null, is_active: form.is_active, is_available: form.is_available, is_featured: form.is_featured,
@@ -88,8 +90,8 @@ export default function ProductEditPage() {
     if (!csrf || !form.image_url.trim()) return;
     setImageCheck("Checking the image…");
     try {
-      const url = new URL(form.image_url.trim());
-      if (url.protocol !== "https:") throw new Error("Choose an HTTPS image link.");
+      const url = new URL(form.image_url.trim(),location.origin);
+      if (url.protocol !== "https:" && !form.image_url.startsWith("data:image/jpeg;") && !form.image_url.startsWith("/api/images/")) throw new Error("Choose an HTTPS image link.");
       const image = new Image();
       image.referrerPolicy = "no-referrer";
       image.src = url.href;
@@ -151,11 +153,13 @@ export default function ProductEditPage() {
           <SelectInput id="pf-brand" value={form.brand_id} disabled={!form.agency_id} onChange={(v) => setForm({ ...form, brand_id: v })} options={[{ value: "", label: "None" }, ...(brands.data ?? []).map((b) => ({ value: b.id, label: b.name }))]} />
         </Field>
         <Field id="pf-name" label="Product name"><TextInput id="pf-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+        <Field id="gst" label="GST (%)" hint="Default for this product on new invoices"><TextInput id="gst" type="number" min="0" max="100" step="0.01" value={form.gst_rate} onChange={e=>setForm({...form,gst_rate:e.target.value})}/></Field>
         <Field id="pf-desc" label="Description"><TextArea id="pf-desc" rows={4} value={form.description} onChange={(v) => setForm({ ...form, description: v })} maxLength={4000} /></Field>
         <div className="space-y-2 md:col-span-2">
-          <Field id="pf-image" label="Image URL" hint="Must start with https:// (or http://). Check it before saving to see the preview.">
+          <Photo change={image_url=>setForm(f=>({...f,image_url}))}/>
+          <Field id="pf-image" label="Image URL" hint="Or paste an HTTPS link. Save the product to publish the photo.">
             <div className="flex gap-2">
-              <TextInput id="pf-image" value={form.image_url} onChange={(e) => { setForm({ ...form, image_url: e.target.value }); setImageCheck(null); }} />
+              <TextInput id="pf-image" value={form.image_url.startsWith("data:")?"":form.image_url} onChange={(e) => { setForm({ ...form, image_url: e.target.value }); setImageCheck(null); }} />
               <Button type="button" variant="outline" onClick={checkImage} disabled={!form.image_url.trim()}>Check image</Button>
             </div>
           </Field>
@@ -164,8 +168,8 @@ export default function ProductEditPage() {
         </div>
         <div className="flex flex-wrap gap-4 md:col-span-2">
           <Check id="pf-active" label="Visible to customers" checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} />
-          <Check id="pf-avail" label="In stock" checked={form.is_available} onChange={(v) => setForm({ ...form, is_available: v })} />
-          <Check id="pf-featured" label="Featured on the home page" checked={form.is_featured} onChange={(v) => setForm({ ...form, is_featured: v })} />
+          <Check id="pf-avail" label="Allow orders when stocked" checked={form.is_available} onChange={(v) => setForm({ ...form, is_available: v })} />
+          <Check id="pf-featured" label="Featured product" checked={form.is_featured} onChange={(v) => setForm({ ...form, is_featured: v })} />
         </div>
         {error && <div className="md:col-span-2"><Alert tone="error">{error}</Alert></div>}
         <div className="flex justify-end gap-2 md:col-span-2">
@@ -189,7 +193,7 @@ export default function ProductEditPage() {
             <div className="overflow-x-auto rounded-lg border bg-white">
               <table className="w-full min-w-[680px] text-sm">
                 <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr><th scope="col" className="px-4 py-3">Size</th><th scope="col" className="px-4 py-3">Sold as</th><th scope="col" className="px-4 py-3">Pack</th><th scope="col" className="px-4 py-3 text-right">Price per unit</th><th scope="col" className="px-4 py-3">Status</th><th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th></tr>
+                  <tr><th scope="col" className="px-4 py-3">Size</th><th scope="col" className="px-4 py-3">Sold as</th><th scope="col" className="px-4 py-3">Pack</th><th scope="col" className="px-4 py-3 text-right">Price per unit</th><th scope="col" className="px-4 py-3">Stock / offer</th><th>Status</th><th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th></tr>
                 </thead>
                 <tbody className="divide-y">
                   {variants.map((v) => (
@@ -198,7 +202,7 @@ export default function ProductEditPage() {
                       <td className="px-4 py-3">{v.sell_as}</td>
                       <td className="px-4 py-3">{v.pack_contents}</td>
                       <td className="px-4 py-3 text-right tabular-nums">{formatINR(v.unit_price)}</td>
-                      <td className="px-4 py-3"><Badge variant={v.is_active ? "success" : "outline"}>{v.is_active ? "Active" : "Inactive"}</Badge></td>
+                      <td className="px-4 py-3">{v.stock??0} {v.offer&&(v.offer.percent?v.offer.percent+"% off":"Buy "+v.offer.buy+" get "+v.offer.free)}</td><td className="px-4 py-3"><Badge variant={v.is_active ? "success" : "outline"}>{v.is_active ? "Active" : "Inactive"}</Badge></td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-1">
                           <Button size="sm" variant="outline" aria-label={`Edit ${v.name}`} onClick={() => setVariantDraft({ variant: v })}><Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit<span className="sr-only"> {v.name}</span></Button>

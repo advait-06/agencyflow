@@ -1,3 +1,5 @@
+import {describe} from "@/lib/offers"
+import {useCart} from "@/lib/cart"
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +20,7 @@ export function VariantRow({
 }) {
   const [quantity, setQuantity] = useState(1);
   const [addedQuantity, setAddedQuantity] = useState<number | null>(null);
+  const left=(variant.stock??999)-(useCart().lines.find(l=>l.variantId===variant.id)?.quantity??0)
   const orderable = product.is_available && variant.is_available;
 
   return (
@@ -33,6 +36,8 @@ export function VariantRow({
           <Badge variant="secondary">Sold as {variant.sell_as}</Badge>
           {!orderable && <Badge variant="outline">Out of stock</Badge>}
         </div>
+        {variant.offer&&<p className="text-sm font-semibold text-emerald-700">{describe(variant.offer)}</p>}
+        {variant.stock!==undefined&&orderable&&<p className="text-xs">{left} more available</p>}
         <p className="text-sm text-muted-foreground">{variant.pack_contents}</p>
         <p className="text-sm">
           <span className="font-semibold text-price">{formatINR(variant.unit_price)}</span>{" "}
@@ -40,11 +45,12 @@ export function VariantRow({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-        <QuantityStepper value={quantity} onChange={setQuantity} label={variant.name} disabled={!orderable} />
+        <QuantityStepper max={Math.max(1,left)} value={quantity} onChange={setQuantity} label={variant.name} disabled={!orderable||left<1} />
         <Button
           variant="cta"
-          disabled={!orderable}
+          disabled={!orderable||left<1}
           onClick={() => {
+            if(quantity>left){setQuantity(left);return}
             onAdd(quantity);
             setAddedQuantity(quantity);
           }}

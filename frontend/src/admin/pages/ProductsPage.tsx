@@ -111,7 +111,7 @@ export default function ProductsPage() {
                     <td className="px-4 py-3 text-right tabular-nums">{p.variant_count}</td>
                     <td className="px-4 py-3">
                       <Badge variant={p.is_active ? "success" : "outline"}>{p.is_active ? "Active" : "Hidden"}</Badge>
-                      {!p.is_available && <Badge variant="warning" className="ml-1">Out of stock</Badge>}
+                      {p.is_available&&!!p.units_available&&<span className="ml-2">{p.units_available} units</span>}{(!p.is_available || p.units_available===0) && <Badge variant="warning" className="ml-1">Out of stock</Badge>}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-2">

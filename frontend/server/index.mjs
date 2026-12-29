@@ -16,7 +16,7 @@ app.use(
     });
     next();
   },
-  express.json({ limit: "64kb" }),
+  express.json({ limit: "224kb" }),
   cookies(),
 );
 async function route(ctx) {
@@ -35,6 +35,18 @@ async function route(ctx) {
   if (name.split("/")[0] === "orders") return customerOrders(ctx);
   fail(404);
 }
+app.get("/api/images/:key", async (req, res) => {
+  need(/^[a-f0-9]{64}$/.test(req.params.key), 404);
+  const { rows } = await pool.query(
+    "select value from app_settings where key=$1",
+    ["photo:" + req.params.key],
+  );
+  need(rows.length, 404);
+  res
+    .set("Cache-Control", "public, max-age=31536000, immutable")
+    .type("image/jpeg")
+    .send(Buffer.from(rows[0].value, "base64"));
+});
 app.use("/api", async (req, res) => {
   const [, kind, ...parts] = req.path.split("/");
   const method = req.method,
@@ -101,16 +113,14 @@ app.use((e, req, res, next) => {
         ? 422
         : 500;
   if (status === 500) console.error("API error", e.code || e.name);
-  res
-    .status(status)
-    .json({
-      detail: e.safe
-        ? e.message
-        : status === 409
-          ? "Already registered or in use"
-          : status === 422
-            ? "Check the submitted fields"
-            : "Service unavailable",
-    });
+  res.status(status).json({
+    detail: e.safe
+      ? e.message
+      : status === 409
+        ? "Already registered or in use"
+        : status === 422
+          ? "Check the submitted fields"
+          : "Service unavailable",
+  });
 });
 app.listen(Number(process.env.PORT || 8080), process.env.HOST || "127.0.0.1");

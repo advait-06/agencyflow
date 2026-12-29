@@ -58,6 +58,7 @@ export interface CatalogAgencyDetail extends CatalogAgency {
 }
 
 export interface CatalogVariant {
+  stock?:number; offer?:import('./offers').Offer|null;
   id: string;
   name: string;
   sell_as: string;
@@ -106,6 +107,7 @@ export interface ProductQuery {
 }
 
 export interface OrderItemRequest {
+  scheme?:string;
   variant_id: string;
   quantity: number;
 }
@@ -140,6 +142,7 @@ export interface OrderConfirmation {
 
 /** One line in the customer's cart. Quantity counts complete selling units. */
 export interface CartLine {
+  stock?:number; offer?:import('./offers').Offer|null;
   variantId: string;
   productId: string;
   productName: string;

@@ -131,7 +131,7 @@ export interface ApiMockOptions {
   /** Replaces the default order response, e.g. to simulate a 422 or a server error. */
   onOrder?: (body: OrderSubmitRequest) => Response;
   /** Number of initial agency-list requests that fail with HTTP 500. */
-  agencyFailures?: number;
+  agencyFailures?: number;productFailures?:number;
 }
 
 export interface ApiCall {
@@ -144,7 +144,7 @@ export interface ApiCall {
 /** Replaces global fetch with the in-memory API. Returns the recorded calls. */
 export function installApiMock(options: ApiMockOptions = {}) {
   const calls: ApiCall[] = [];
-  let agencyFailures = options.agencyFailures ?? 0;
+  let productFailures=options.productFailures??0;let agencyFailures = options.agencyFailures ?? 0;
 
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
@@ -193,7 +193,7 @@ export function installApiMock(options: ApiMockOptions = {}) {
         })),
       );
     }
-    if (method === "GET" && path === "/api/catalog/products") return jsonResponse(queryProducts(url.searchParams));
+    if (method === "GET" && path === "/api/catalog/products") return productFailures-->0?jsonResponse({},503):jsonResponse(queryProducts(url.searchParams));
     const productMatch = path.match(/^\/api\/catalog\/products\/([^/]+)$/);
     if (method === "GET" && productMatch) {
       const product = PRODUCTS.find((p) => p.id === productMatch[1]);
