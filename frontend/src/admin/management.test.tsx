@@ -130,7 +130,12 @@ describe("products and sizes", () => {
     const user = userEvent.setup();
     const api = installManagementMock();
     renderAdmin("/admin/products/new");
-    await user.selectOptions(await screen.findByLabelText("Agency"), "ag-1");
+    const agency = await screen.findByLabelText("Agency");
+    await waitFor(() => {
+      expect(agency.querySelector('option[value="ag-1"]')).toBeInTheDocument();
+      expect(screen.getByLabelText("Category").querySelector('option[value="c-1"]')).toBeInTheDocument();
+    }, { timeout: 15000 });
+    await user.selectOptions(agency, "ag-1");
     await user.selectOptions(screen.getByLabelText("Category"), "c-1");
     await user.type(screen.getByLabelText("Product name"), "Sunflower Oil");
     await user.click(screen.getByRole("button", { name: "Create product" }));
@@ -153,7 +158,12 @@ describe("products and sizes", () => {
     const api = installManagementMock({ });
     api.state();
     renderAdmin("/admin/products/new");
-    await user.selectOptions(await screen.findByLabelText("Agency"), "ag-1");
+    const agency = await screen.findByLabelText("Agency");
+    await waitFor(() => {
+      expect(agency.querySelector('option[value="ag-1"]')).toBeInTheDocument();
+      expect(screen.getByLabelText("Category").querySelector('option[value="c-1"]')).toBeInTheDocument();
+    }, { timeout: 15000 });
+    await user.selectOptions(agency, "ag-1");
     await user.selectOptions(screen.getByLabelText("Category"), "c-1");
     await user.type(screen.getByLabelText("Product name"), "Mustard Oil");
     await user.click(screen.getByRole("button", { name: "Create product" }));
