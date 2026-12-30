@@ -1,3 +1,6 @@
+import {identity,readSetting,setting} from "./templates.mjs"
+import {makePdf} from "./pdf.mjs"
+import {calculate} from "../src/admin/components/invoice.ts"
 import {profile} from "./market.mjs"
 import {config} from "./core.mjs"
 import { archive, issue } from "./bills.mjs";
@@ -119,8 +122,14 @@ export async function admin(ctx) {
  await db.rows("insert into app_settings(key,value) values('shop_profile',$1) on conflict(key) do update set value=excluded.value",[JSON.stringify(data)])
  return data
  }
+  if(name==="invoice-profile"&&ctx.seller){
+    need(user.role==="super_admin",403)
+    if(method==="GET")return await readSetting(db,"invoice_identity")||await profile(db,ctx.seller)
+    need(method==="PATCH",405)
+    return setting(db,"invoice_identity",b.reset===true?null:identity(b))
+  }
   if (type === "bills") return archive(ctx);
-  if (type === "invoice" && id && (!action || action === "issue")) {
+  if (type === "invoice" && id && (!action || action === "issue" || action==="preview")) {
     const order = found(
       await db.one(
         "select id,order_number,shop_name_snapshot,status,exists(select from order_items where order_id=$1 and product_name_snapshot ilike '%· Demo%') demo from orders where id=$1",
@@ -128,7 +137,9 @@ export async function admin(ctx) {
       ),
     );
     const key = "invoice:" + order.id;
-    const shop = ctx.seller?await profile(db,ctx.seller):JSON.parse(process.env.INVOICE_SHOP || "null");
+    const defaults=await readSetting(db,"invoice_identity")||(ctx.seller?await profile(db,ctx.seller):JSON.parse(process.env.INVOICE_SHOP || "null"))
+    const shop=b.identity?identity(b.identity):defaults
+    const layout=ctx.seller?.slug==="amrut"?null:await readSetting(db,"invoice_layout")
     if (method === "GET" && !action) {
       const issued = await db.one(
         "select value from app_settings where key=$1",
@@ -147,7 +158,7 @@ export async function admin(ctx) {
         "select value from app_settings where key=$1",
         [key],
       );
-      return { shop, draft: saved ? JSON.parse(saved.value) : null };
+      return { shop,custom:!!layout, draft: saved ? JSON.parse(saved.value) : null };
     }
     need(action ? method === "POST" : method === "PATCH", 405);
     const text = (s, n) => typeof s === "string" && s.length <= n;
@@ -188,7 +199,12 @@ export async function admin(ctx) {
     }
     if (action) {
       need(shop?.shop, 503, "Invoice profile unavailable");
-      return issue(ctx, order, shop);
+      if(action==="preview"){
+        const d={...b,number:"DRAFT"},t=calculate(d)
+        need(t.valid)
+        return {pdf:makePdf(shop,d,t,true,layout)}
+      }
+      return issue(ctx, order, shop,layout);
     }
     need(
       !(await db.one("select 1 from app_settings where key=$1", [

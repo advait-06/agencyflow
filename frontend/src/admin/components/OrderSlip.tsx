@@ -1,3 +1,4 @@
+import {IdentityFields,Preview} from "./TemplateEditor"
 import { BillFile, type Bill } from "../pages/BillsPage";
 import { useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -228,7 +229,7 @@ export function OrderSlip({ order }: { order: AdminOrderDetail }) {
   const { csrf } = useAdminSession();
   const config = useAsync(
     (signal) =>
-      apiRequest<{ shop: Shop; draft: Draft | null; issued?: string }>(
+      apiRequest<{ shop: Shop; draft: Draft | null; issued?: string;custom?:boolean }>(
         "GET",
         url,
         { signal },
@@ -258,6 +259,7 @@ export function OrderSlip({ order }: { order: AdminOrderDetail }) {
     <Editor
       order={order}
       s={config.data.shop}
+      custom={config.data.custom}
       draft={config.data.draft}
       url={url}
       csrf={csrf}
@@ -287,18 +289,19 @@ function FinalBill({ number, d, s }: { number: string; d: Draft; s: Shop }) {
 }
 function Editor({
   order,
-  s,
+  s:defaults,custom,
   draft,
   url,
   csrf,
 }: {
   order: AdminOrderDetail;
   s: Shop;
-  draft: Draft | null;
+  custom?:boolean;draft: Draft | null;
   url: string;
   csrf: string | null;
 }) {
   const [d, set] = useState(() => draft ?? initial(order));
+  const s=d.identity??defaults
   const [issued, setIssued] = useState("");
   const [priced, setPriced] = useState(true);
   const [open, expand] = useState(false);
@@ -310,7 +313,7 @@ function Editor({
     message("Unsaved invoice changes");
   }
   function field(
-    key: Exclude<keyof Draft, "lines">,
+    key: Exclude<keyof Draft, "lines"|"identity">,
     title: string,
     type = "text",
     max = 120,
@@ -418,6 +421,9 @@ function Editor({
             automatically. Check tax rates, HSN and customer details before
             issuing.
           </p>
+          <details className="rounded-xl border p-3"><summary className="cursor-pointer font-semibold">Seller and bank details for this bill</summary>
+          <IdentityFields value={s} change={identity=>update({identity})}/>
+          <Button variant="outline" onClick={()=>update({identity:undefined})}>Restore seller defaults</Button></details>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <label>
               <span>Invoice number</span>
@@ -501,9 +507,8 @@ function Editor({
               Reset to original order
             </Button>
           </div>
-          <div className="invoice-preview">
-            <InvoicePaper {...view} />
-          </div>
+          {priced&&csrf&&t.valid&&<Preview url={url+"/preview"} csrf={csrf} body={d}/>}
+          {(!custom||!priced)&&<div className="invoice-preview"><InvoicePaper {...view}/></div>}
         </fieldset>
       )}
       {!t.valid && (

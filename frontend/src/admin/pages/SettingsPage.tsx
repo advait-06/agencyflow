@@ -85,7 +85,7 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      {user?.shop&&csrf&&user.role==="super_admin"&&<Business csrf={csrf}/>}{user?.role === "super_admin" && config.status === "success" && (
+      {user?.shop&&csrf&&user.role==="super_admin"&&<><Business csrf={csrf}/><Business csrf={csrf} invoice/></>}{user?.role === "super_admin" && config.status === "success" && (
         <section className="space-y-2 rounded-lg border bg-white p-5">
           <h2 className="font-semibold">Customer pricing</h2>
           <label className="flex items-center gap-2">

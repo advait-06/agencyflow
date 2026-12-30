@@ -1,9 +1,11 @@
+import {customPdf} from "./custom-pdf.mjs"
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 import { money } from "../src/admin/components/invoice.ts";
 import { need } from "./core.mjs";
 
-export function makePdf(s, d, t, demo) {
+export function makePdf(s, d, t, demo,layout) {
+  if(layout)return customPdf(s,d,t,demo,layout)
   const doc = new jsPDF({
     unit: "pt",
     format: "letter",

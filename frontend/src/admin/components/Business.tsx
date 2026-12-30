@@ -15,8 +15,17 @@ const fields: Record<keyof Shop, string> = {
   account: "Account number",
   ifsc: "IFSC",
 };
-const url = "/api/admin/shop-profile";
-export function Business({ csrf }: { csrf: string }) {
+
+export function Business({
+  csrf,
+  invoice = false,
+}: {
+  csrf: string;
+  invoice?: boolean;
+}) {
+  const url = invoice
+    ? "/api/admin/invoice-profile"
+    : "/api/admin/shop-profile";
   const profile = useAsync(
     (signal) => apiRequest<Shop>("GET", url, { csrf, signal }),
     [csrf],
@@ -39,10 +48,13 @@ export function Business({ csrf }: { csrf: string }) {
         }
       }}
     >
-      <h2 className="text-lg font-bold">Business and invoice details</h2>
+      <h2 className="text-lg font-bold">
+        {invoice ? "Invoice-only details" : "Business profile"}
+      </h2>
       <p className="mb-4 text-sm text-muted-foreground">
-        Customers see your name and address. Other details appear on your
-        invoices. Issued bills stay unchanged.
+        {invoice
+          ? "Save separate details for future bills. This leaves your public store and archived PDFs unchanged."
+          : "Customers see your name and address. These details also supply invoice defaults until you set invoice-only details."}
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         {(Object.keys(fields) as (keyof Shop)[]).map((k) => (
@@ -59,7 +71,26 @@ export function Business({ csrf }: { csrf: string }) {
         ))}
       </div>
       {error && <p role="alert">{error}</p>}
-      <Button className="mt-4">Save business details</Button>
+      <Button className="mt-4">
+        {invoice ? "Save invoice defaults" : "Save business details"}
+      </Button>
+      {invoice && (
+        <Button
+          type="button"
+          className="ml-2"
+          variant="outline"
+          onClick={async () => {
+            try {
+              await apiRequest("PATCH", url, { csrf, body: { reset: true } });
+              location.reload();
+            } catch (e) {
+              set(errorMessage(e));
+            }
+          }}
+        >
+          Use business profile
+        </Button>
+      )}
     </form>
   );
 }

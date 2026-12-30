@@ -1,3 +1,4 @@
+import {TemplateEditor} from "@/admin/components/TemplateEditor"
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest, errorMessage } from "@/lib/api";
@@ -306,6 +307,7 @@ export function SuperAdmin() {
             <p className="text-xs font-bold uppercase tracking-widest text-emerald-800">
               Super admin
             </p>
+            <TemplateEditor csrf={session.csrf_token}/>
             <div className="mt-2 flex items-center justify-between">
               <h1 className="text-3xl font-bold tracking-tight">
                 Wholesaler applications

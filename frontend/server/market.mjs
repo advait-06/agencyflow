@@ -1,3 +1,4 @@
+import {templates} from "./templates.mjs"
 import { review } from "./applications.mjs";
 import pg from "pg";
 import {
@@ -175,6 +176,7 @@ async function active(db) {
 export async function market(ctx, route) {
   if (ctx.kind === "platform") {
     need(slots.size, 404);
+    if(ctx.name.split("/")[0]==="templates")return templates(ctx,active)
     return review(ctx, slots, transact, [...fixed.values()]);
   }
   const stores = await active(ctx.db);

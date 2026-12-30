@@ -30,7 +30,7 @@ export async function archive({ db, method, name, q }) {
   return { items: rows.map((x) => x.record), total: rows[0]?.total || 0 };
 }
 
-export async function issue(ctx, order, shop) {
+export async function issue(ctx, order, shop,layout) {
   const { db, b, user } = ctx;
   const demo = /demo|test only/i.test(order.shop_name_snapshot) || order.demo;
   const prefix = demo ? "TEST" : "AF";
@@ -72,7 +72,7 @@ export async function issue(ctx, order, shop) {
     demo,
     issuedBy: user.id,
   };
-  const pdf = makePdf(shop, draft, totals, demo);
+  const pdf = makePdf(shop, draft, totals, demo,layout);
   await db.rows(
     `insert into app_settings(key,value) values ($1,$2),($3,$4),($5,$6),($7,$8)`,
     [
@@ -83,7 +83,7 @@ export async function issue(ctx, order, shop) {
       "issued:" + order.id,
       number,
       "snapshot:" + number,
-      JSON.stringify({ draft, shop }),
+      JSON.stringify({ draft, shop,layout }),
     ],
   );
   return bill;

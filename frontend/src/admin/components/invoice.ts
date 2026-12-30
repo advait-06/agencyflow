@@ -38,7 +38,7 @@ export type Draft = Record<
   | "hamali"
   | "tax",
   string
-> & { lines: Line[] };
+> & { lines: Line[];identity?:Shop };
 export function initial(order: AdminOrderDetail): Draft {
   return {
     buyer: order.shop_name,
