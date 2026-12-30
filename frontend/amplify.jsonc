@@ -7,6 +7,8 @@
   },
   "spa_fallback": "/index.html",
   "routes": {
+    "/sell": {"to": "/index.html"},
+    "/super-admin": {"to": "/index.html"},
     "/admin": {
       "to": "/index.html"
     },

@@ -1,8 +1,11 @@
 import pg from "pg";
 import { randomBytes, createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
+// Preserve the original seller's connection when adding a separate marketplace login database.
+export const marketConfig = JSON.parse(process.env.MEHKAR_DATABASES || "null");
+export const centralUrl = marketConfig?.hub || process.env.DATABASE_URL;
 export const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: centralUrl,
   max: 3,
   idleTimeoutMillis: 5000,
   connectionTimeoutMillis: 10000,

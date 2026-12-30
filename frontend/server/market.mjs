@@ -1,6 +1,16 @@
 import { review } from "./applications.mjs";
 import pg from "pg";
-import { pool, dbFor, need, fail, found, config, page } from "./core.mjs";
+import {
+  marketConfig,
+  centralUrl,
+  pool,
+  dbFor,
+  need,
+  fail,
+  found,
+  config,
+  page,
+} from "./core.mjs";
 import { catalog } from "./catalog.mjs";
 import { order, customerOrders } from "./orders.mjs";
 import { session } from "./auth.mjs";
@@ -13,20 +23,33 @@ export const stores = {
     return fixed.size + slots.size;
   },
 };
-const databases = new Set([process.env.DATABASE_URL]);
-for (const { slug, name, url, reserve } of JSON.parse(
-  process.env.MEHKAR_SELLERS || "[]",
-)) {
+const databaseKey = (url) => {
+  const parsed = new URL(url);
+  return parsed.host.replace("-pooler.", ".") + parsed.pathname;
+};
+const configured = marketConfig
+  ? [
+      { slug: "amrut", name: "Amrut Traders", url: process.env.DATABASE_URL },
+      ...marketConfig.slots.map((url, i) => ({
+        slug: "seller-" + (i + 1),
+        name: "Reserved",
+        url,
+        reserve: true,
+      })),
+    ]
+  : JSON.parse(process.env.MEHKAR_SELLERS || "[]");
+const databases = new Set(centralUrl ? [databaseKey(centralUrl)] : []);
+for (const { slug, name, url, reserve } of configured) {
   if (
     !/^[a-z0-9-]+$/.test(slug) ||
     !name ||
     !url ||
     fixed.has(slug) ||
     slots.has(slug) ||
-    databases.has(url)
+    databases.has(databaseKey(url))
   )
     throw Error("Check seller configuration");
-  databases.add(url);
+  databases.add(databaseKey(url));
   const connection = new pg.Pool({
     connectionString: url,
     max: 3,
@@ -59,6 +82,9 @@ export async function profile(db, seller) {
   const row = await db.one(
     "select value from app_settings where key='shop_profile'",
   );
+  if (!row && seller.slug === "amrut" && process.env.INVOICE_SHOP) {
+    return JSON.parse(process.env.INVOICE_SHOP);
+  }
   return row
     ? JSON.parse(row.value)
     : {

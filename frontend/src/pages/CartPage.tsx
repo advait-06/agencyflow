@@ -93,6 +93,7 @@ function CartSummaryCard({ summary }: { summary: CartSummary }) {
   const { config } = useStore();
   const { lines } = useCart();
   const sellers=Array.from(new Map(lines.filter(l=>l.seller).map(l=>[l.seller!.slug,l.seller!])).values())
+  if(config?.sellers&&lines.some(l=>!l.seller))return <aside className="rounded-lg border p-4">Your cart contains older items. Remove and re-add them to confirm seller and stock.</aside>
   return (
     <aside aria-label="Order summary" className="h-fit rounded-lg border bg-card p-4 md:sticky md:top-40">
       <h2 className="font-semibold">Order summary</h2>
