@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useCustomerSession } from "@/customer/session";
-import { Link, useNavigate } from "react-router-dom";
+import { Link,useSearchParams,Navigate, useNavigate } from "react-router-dom";
 import { catalog } from "@/lib/catalog";
 import { errorMessage } from "@/lib/api";
 import { useCart } from "@/lib/cart";
@@ -21,7 +21,11 @@ function newRequestId(): string {
 
 export default function CheckoutPage() {
   const { config } = useStore();
-  const { lines, clear } = useCart();
+  const { lines:cart, clear,remove } = useCart();
+ const [params]=useSearchParams()
+ const slug=params.get("seller")
+ const seller=config?.sellers?.find(s=>s.slug===slug)
+ const lines=slug?cart.filter(l=>l.seller?.slug===slug):cart
   const navigate = useNavigate();
   const [shopName, setShopName] = useState("");
   const [mobile, setMobile] = useState("");
@@ -39,6 +43,7 @@ export default function CheckoutPage() {
     }
   }, [customer.profile]);
 
+  if(!slug&&cart.some(l=>l.seller))return <Navigate to="/cart" replace/>
   if (lines.length === 0) {
     return (
       <div className="py-8">
@@ -66,12 +71,12 @@ export default function CheckoutPage() {
     setSubmitting(true);
     try {
       const order = await catalog.submitOrder({
-        shop_name: shopName.trim(),
+        ...(slug?{seller:slug}:{}),shop_name: shopName.trim(),
         mobile: normalizedMobile,
         client_request_id: requestId,
         items: lines.map((line) => ({ variant_id: line.variantId, quantity: line.quantity,...(line.offer && line.quantity>=line.offer.buy ? {scheme:[line.offer.buy,line.offer.percent,line.offer.gift,line.offer.free].join("/")}:{}) })),
       }, undefined, customer.csrf ?? undefined);
-      clear();
+      if(slug)lines.forEach(l=>remove(l.variantId));else clear();
       navigate(`/orders/${encodeURIComponent(order.order_number)}`, { replace: true, state: { order } });
     } catch (error) {
       setSubmitError(errorMessage(error));
@@ -83,7 +88,7 @@ export default function CheckoutPage() {
     <div className="grid gap-6 py-6 md:grid-cols-[minmax(0,1fr)_340px]">
       <form onSubmit={submit} noValidate className="space-y-6" aria-labelledby="checkout-heading">
         <div>
-          <h1 id="checkout-heading" className="text-2xl font-bold">Checkout</h1>
+          <h1 id="checkout-heading" className="text-2xl font-bold">Checkout{seller?" · "+seller.name:""}</h1>
           <p className="text-sm text-muted-foreground">Tell us who is ordering. We will confirm the order with you.</p>
         </div>
 
@@ -174,7 +179,7 @@ export default function CheckoutPage() {
             <dt className="text-muted-foreground">Agencies</dt>
             <dd className="font-medium">{groups.length}</dd>
           </div>
-          {config?.show_order_total && <div className="flex justify-between gap-3 font-semibold">
+          {(seller??config)?.show_order_total && <div className="flex justify-between gap-3 font-semibold">
             <dt>Estimated total</dt>
             <dd>{formatINR(lines.reduce(estimate,0) / 100)}</dd>
           </div>}

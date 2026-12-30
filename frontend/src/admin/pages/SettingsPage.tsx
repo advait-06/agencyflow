@@ -1,3 +1,6 @@
+import {Business} from "../components/Business"
+import {apiRequest} from "@/lib/api"
+import type {StoreConfig} from "@/lib/types"
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { adminApi } from "../adminApi";
@@ -16,7 +19,7 @@ export default function SettingsPage() {
   const { csrf, user, signOut } = useAdminSession();
   const navigate = useNavigate();
   const toast = useToast();
-  const config = useAsync((signal) => catalog.config(signal), []);
+  const config = useAsync((signal) => user?.shop ? apiRequest<StoreConfig>("GET","/api/admin/store-config",{csrf,signal}) : catalog.config(signal), [user?.shop,csrf]);
   const [updating, setUpdating] = useState(false);
   const [form, setForm] = useState({ current_password: "", new_password: "", confirm_password: "" });
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +85,7 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      {user?.role === "super_admin" && config.status === "success" && (
+      {user?.shop&&csrf&&user.role==="super_admin"&&<Business csrf={csrf}/>}{user?.role === "super_admin" && config.status === "success" && (
         <section className="space-y-2 rounded-lg border bg-white p-5">
           <h2 className="font-semibold">Customer pricing</h2>
           <label className="flex items-center gap-2">
@@ -112,7 +115,7 @@ export default function SettingsPage() {
             <div><dt className="text-muted-foreground">Customer password reset</dt><dd className="font-medium">{config.data.password_reset_available ? "Available" : "Not available: no delivery provider is configured"}</dd></div>
           </dl>
         )}
-        <p className="text-xs text-muted-foreground">These values come from the server configuration file. Change them there and restart the API.</p>
+        <p className="text-xs text-muted-foreground"></p>
       </section>
 
       <ConfirmDialog open={confirmingSignOut} title="Sign out of every device?" message="You will be signed out here too. Sign in again to continue." confirmLabel="Sign out everywhere" destructive busy={signingOut} onConfirm={signOutEverywhere} onCancel={() => setConfirmingSignOut(false)} />

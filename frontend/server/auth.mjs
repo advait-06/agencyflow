@@ -21,7 +21,7 @@ export async function session(ctx, kind, optional = false) {
   const info = admin
     ? "select " + adminFields + " from admin_users where id=$1"
     : profile;
-  const opts = { httpOnly: true, secure: true, sameSite: "lax", path: "/" };
+  const opts = { httpOnly: true, secure: process.env.LOCAL_MARKET_PREVIEW!=="yes", sameSite: "lax", path: "/" };
   const reply = async (s) => {
     const user = found(await db.one(info, [s.subject_id]));
     return {

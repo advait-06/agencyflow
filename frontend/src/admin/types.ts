@@ -129,6 +129,7 @@ export interface NotificationPage {
 }
 
 export interface AdminUser {
+ shop?:string;
   id: string;
   email: string;
   display_name: string;

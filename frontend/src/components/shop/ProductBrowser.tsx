@@ -38,7 +38,7 @@ export function ProductBrowser({ scope, home = false, emptyTitle = "No products 
   const sort = params.get("sort") === "name" ? "name" : "newest";
   const agencySlug = scope.agencySlug;
   const query: ProductQuery = {
-    q: q || undefined,
+    seller:params.get("seller")||undefined,q: q || undefined,
     agency_slug: agencySlug,
     category_slug: scope.categorySlug,
     subcategory_slug: scope.subcategorySlug,

@@ -49,26 +49,27 @@ async function confirm(db, row) {
     ),
   };
 }
-export async function customerOrders({ db, auth, name, q, method }) {
+export async function customerOrders({ db, auth, name, q, method,marketplace=false }) {
+ const accountField=marketplace?"market_account":"account_id"
   need(method === "GET", 405);
   const [, id] = name.split("/");
   if (id)
     return confirm(
       db,
-      await db.one("select * from orders where id=$1 and account_id=$2", [
+      await db.one("select * from orders where id=$1 and "+accountField+"=$2", [
         id,
         auth.subject_id,
       ]),
     );
-  return page(
+  return (marketplace?(rows)=>rows:page)(
     await db.rows(
-      "select id,order_number,status,created_at,item_count,total_units from orders where account_id=$1 order by created_at desc",
+      "select id,order_number,status,created_at,item_count,total_units from orders where "+accountField+"=$1 order by created_at desc",
       [auth.subject_id],
     ),
     q,
   );
 }
-export async function order({ db, method, name, q, b, user, auth, res }) {
+export async function order({ db, method, name, q, b, user, auth, res, marketplace=false }) {
   if (method === "GET" && name === "lookup")
     return confirm(
       db,
@@ -115,7 +116,7 @@ export async function order({ db, method, name, q, b, user, auth, res }) {
   res.status(201);
   if (existing) {
     need(
-      existing.mobile_snapshot === phone && existing.account_id === account,
+      existing.mobile_snapshot === phone && existing[marketplace?"market_account":"account_id"] === account,
       409,
     );
     return confirm(db, existing);
@@ -205,7 +206,7 @@ export async function order({ db, method, name, q, b, user, auth, res }) {
   const created = await db.write("orders", {
     order_number: "ORD-" + token().slice(0, 16).toUpperCase(),
     customer_id: customer.id,
-    account_id: account,
+    [marketplace?"market_account":"account_id"]: account,
     shop_name_snapshot: shop,
     mobile_snapshot: phone,
     item_count: items.length,

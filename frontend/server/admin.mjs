@@ -1,3 +1,5 @@
+import {profile} from "./market.mjs"
+import {config} from "./core.mjs"
 import { archive, issue } from "./bills.mjs";
 import {
   adminFields,
@@ -104,6 +106,19 @@ async function report({ name, db, q }) {
 export async function admin(ctx) {
   const { db, name, user, method, b, q, res } = ctx;
   const [type, id, action] = name.split("/");
+  if(ctx.seller&&name==="store-config"&&method==="GET")return {...await config(db),store_name:(await profile(db,ctx.seller)).shop}
+ if(ctx.seller&&name==="shop-profile"){
+ need(user.role==="super_admin",403)
+ const current=await profile(db,ctx.seller)
+ if(method==="GET")return current
+ need(method==="PATCH",405)
+ const data={}
+ for(const k of Object.keys(current)){need(typeof b[k]==="string"&&b[k].length<=150);data[k]=b[k].trim()}
+ data.shop=clean(data.shop,60)
+ need(data.address.length>=2)
+ await db.rows("insert into app_settings(key,value) values('shop_profile',$1) on conflict(key) do update set value=excluded.value",[JSON.stringify(data)])
+ return data
+ }
   if (type === "bills") return archive(ctx);
   if (type === "invoice" && id && (!action || action === "issue")) {
     const order = found(
@@ -113,7 +128,7 @@ export async function admin(ctx) {
       ),
     );
     const key = "invoice:" + order.id;
-    const shop = JSON.parse(process.env.INVOICE_SHOP || "null");
+    const shop = ctx.seller?await profile(db,ctx.seller):JSON.parse(process.env.INVOICE_SHOP || "null");
     if (method === "GET" && !action) {
       const issued = await db.one(
         "select value from app_settings where key=$1",

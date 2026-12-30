@@ -92,6 +92,7 @@ function CartLineRow({ line, onQuantity, onRemove }: { line: CartLine; onQuantit
 function CartSummaryCard({ summary }: { summary: CartSummary }) {
   const { config } = useStore();
   const { lines } = useCart();
+  const sellers=Array.from(new Map(lines.filter(l=>l.seller).map(l=>[l.seller!.slug,l.seller!])).values())
   return (
     <aside aria-label="Order summary" className="h-fit rounded-lg border bg-card p-4 md:sticky md:top-40">
       <h2 className="font-semibold">Order summary</h2>
@@ -116,9 +117,12 @@ function CartSummaryCard({ summary }: { summary: CartSummary }) {
       <p className="mt-3 text-xs text-muted-foreground">
         Quantities are complete selling units. Your shop name and mobile number are needed on the next step.
       </p>
-      <Button asChild variant="cta" className="mt-4 w-full">
+      {sellers.length?<div className="mt-4 space-y-3">
+ <p className="text-sm font-semibold">Separate checkout and invoice for each seller</p>
+ {sellers.map(s=><Button key={s.slug} asChild variant="cta" className="w-full"><Link to={"/checkout?seller="+s.slug}>Checkout · {s.name}</Link></Button>)}
+ </div>:<Button asChild variant="cta" className="mt-4 w-full">
         <Link to="/checkout">Continue to checkout</Link>
-      </Button>
+      </Button>}
     </aside>
   );
 }

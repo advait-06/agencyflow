@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { catalog } from "@/lib/catalog";
 import { useAsync } from "@/lib/useAsync";
 import { useStore } from "@/lib/store";
@@ -37,6 +37,9 @@ function Section({
 
 export default function HomePage() {
   const store = useStore();
+  const [params] = useSearchParams();
+  const sellers = store.config?.sellers;
+  const selected = sellers?.find((s) => s.slug === params.get("seller"));
   const offers = useAsync(async (signal) => {
     const all = [];
     let offset = 0;
@@ -51,19 +54,88 @@ export default function HomePage() {
   }, []);
   const brands = useAsync((signal) => catalog.brands(undefined, signal), []);
 
+  const promotions = offers.data?.filter(
+    ({ p }) => !selected || p.seller?.slug === selected.slug,
+  );
   return (
     <div className="space-y-7 py-5">
-      <h1 className="text-2xl font-bold">
-        {store.config?.store_name ?? "Wholesale"}
-      </h1>
-      {!!offers.data?.length && (
+      {sellers ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-2xl font-bold tracking-tight">
+              Wholesale in Mehkar
+            </h1>
+            <Link
+              to="/admin/login"
+              className="rounded-full border px-4 py-2 text-sm font-semibold text-emerald-900"
+            >
+              Seller sign in ↗
+            </Link>
+          </div>
+          <nav
+            aria-label="Wholesalers"
+            className="flex gap-3 overflow-x-auto pb-1"
+          >
+            <Link
+              className={
+                "shrink-0 rounded-2xl border px-5 py-4 font-semibold " +
+                (!selected ? "bg-emerald-900 text-white" : "bg-white")
+              }
+              to="/"
+            >
+              All sellers
+              <p className="text-xs font-normal opacity-80">
+                {sellers.length} wholesalers
+              </p>
+            </Link>
+            {sellers.map((s, i) => (
+              <Link
+                key={s.slug}
+                aria-current={selected === s ? "page" : undefined}
+                to={"/?seller=" + s.slug}
+                className={
+                  "flex shrink-0 items-center gap-3 rounded-2xl border bg-white px-5 py-3 " +
+                  (selected === s ? "border-emerald-800 bg-emerald-50" : "")
+                }
+              >
+                <span
+                  className={
+                    "grid h-11 w-11 place-items-center rounded-xl font-bold " +
+                    (i % 2
+                      ? "bg-indigo-100 text-indigo-900"
+                      : "bg-amber-100 text-amber-900")
+                  }
+                >
+                  {s.name
+                    .split(" ")
+                    .map((w) => w[0])
+                    .join("")
+                    .slice(0, 2)}
+                </span>
+                <div>
+                  <p className="font-bold">{s.name}</p>
+                  <p className="text-xs text-muted-foreground">{s.address}</p>
+                </div>
+              </Link>
+            ))}
+          </nav>
+        </div>
+      ) : (
+        <h1 className="text-2xl font-bold">
+          {store.config?.store_name ?? "Wholesale"}
+        </h1>
+      )}
+      {!!promotions?.length && (
         <Section title="Today’s offers" id="offers">
           <div className="flex snap-x gap-3 overflow-x-auto pb-2">
-            {offers.data.map(({ p, v, offer }) => (
+            {promotions.map(({ p, v, offer }, i) => (
               <Link
                 key={v.id}
                 to={"/products/" + p.id}
-                className="flex w-80 max-w-[90%] shrink-0 snap-start items-center gap-4 rounded-2xl bg-emerald-900 p-5 text-white"
+                className={
+                  "flex w-80 max-w-[90%] grow shrink-0 snap-start items-center gap-4 rounded-2xl p-5 text-white " +
+                  (i % 2 ? "bg-indigo-950" : "bg-emerald-900")
+                }
               >
                 {(v.image_url || p.image_url) && (
                   <img
@@ -73,6 +145,9 @@ export default function HomePage() {
                   />
                 )}
                 <div>
+                  <p className="mb-1 text-xs font-semibold uppercase tracking-wider opacity-80">
+                    {p.seller?.name}
+                  </p>
                   <p className="text-sm">
                     {p.name} · {v.name}
                   </p>
@@ -85,37 +160,39 @@ export default function HomePage() {
           </div>
         </Section>
       )}
-      <Section id="categories-heading" title="Shop by category">
-        {store.categoriesLoading && <AgencyGridSkeleton />}
-        {!store.categoriesLoading && store.categoriesError && (
-          <ErrorState
-            message={store.categoriesError}
-            onRetry={store.retryCategories}
-          />
-        )}
-        {!store.categoriesLoading &&
-          !store.categoriesError &&
-          store.categories.length === 0 && (
-            <EmptyState
-              title="No categories yet"
-              description="Categories appear here once products are listed in them."
+      {!sellers && (
+        <Section id="categories-heading" title="Shop by category">
+          {store.categoriesLoading && <AgencyGridSkeleton />}
+          {!store.categoriesLoading && store.categoriesError && (
+            <ErrorState
+              message={store.categoriesError}
+              onRetry={store.retryCategories}
             />
           )}
-        {!store.categoriesLoading && store.categories.length > 0 && (
-          <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {store.categories.map((category) => (
-              <li key={category.id}>
-                <CategoryTile category={category} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+          {!store.categoriesLoading &&
+            !store.categoriesError &&
+            store.categories.length === 0 && (
+              <EmptyState
+                title="No categories yet"
+                description="Categories appear here once products are listed in them."
+              />
+            )}
+          {!store.categoriesLoading && store.categories.length > 0 && (
+            <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {store.categories.map((category) => (
+                <li key={category.id}>
+                  <CategoryTile category={category} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      )}
 
-      <Section id="all" title="All products">
+      <Section id="all" title={selected?.name ?? "All products"}>
         <ProductBrowser home scope={{}} />
       </Section>
-      {brands.status === "success" && brands.data.length > 0 && (
+      {!sellers && brands.status === "success" && brands.data.length > 0 && (
         <Section id="brands-heading" title="Brands">
           <ul className="flex flex-wrap gap-2">
             {brands.data.map((brand) => (

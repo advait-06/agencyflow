@@ -1,3 +1,4 @@
+import {stores,market,transact,photo} from "./market.mjs"
 import express from "express";
 import cookies from "cookie-parser";
 import { pool, dbFor, need, fail, digest } from "./core.mjs";
@@ -37,15 +38,11 @@ async function route(ctx) {
 }
 app.get("/api/images/:key", async (req, res) => {
   need(/^[a-f0-9]{64}$/.test(req.params.key), 404);
-  const { rows } = await pool.query(
-    "select value from app_settings where key=$1",
-    ["photo:" + req.params.key],
-  );
-  need(rows.length, 404);
+  const bytes=await photo(req.params.key)
   res
     .set("Cache-Control", "public, max-age=31536000, immutable")
     .type("image/jpeg")
-    .send(Buffer.from(rows[0].value, "base64"));
+    .send(bytes);
 });
 app.use("/api", async (req, res) => {
   const [, kind, ...parts] = req.path.split("/");
@@ -79,27 +76,11 @@ app.use("/api", async (req, res) => {
       "Please try again later",
     );
   }
-  const client = await pool.connect();
-  try {
-    await client.query("begin");
-    const data = await route({
-      req,
-      res,
-      method,
-      kind,
-      name,
-      q: req.query,
-      b: req.body || {},
-      db: dbFor(client),
-    });
-    await client.query("commit");
-    res.json(data);
-  } catch (e) {
-    await client.query("rollback");
-    throw e;
-  } finally {
-    client.release();
-  }
+  const ctx={req,res,method,kind,name,q:req.query,b:req.body||{}}
+  const data=stores.size&&["admin","catalog","orders"].includes(kind) ?
+    await market({...ctx,db:dbFor(pool)},route) :
+    await transact(pool,db=>stores.size?market({...ctx,db},route):route({...ctx,db}))
+  res.json(data)
 });
 app.use((e, req, res, next) => {
   res.removeHeader("Set-Cookie");
@@ -123,4 +104,8 @@ app.use((e, req, res, next) => {
           : "Service unavailable",
   });
 });
+if(process.env.LOCAL_MARKET_PREVIEW==="yes"&&stores.size){
+ app.use(express.static("dist"))
+ app.get(/^(?!\/api\/).*/,(_,res)=>res.sendFile("index.html",{root:"dist"}))
+}
 app.listen(Number(process.env.PORT || 8080), process.env.HOST || "127.0.0.1");

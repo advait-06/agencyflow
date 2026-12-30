@@ -72,3 +72,4 @@ export function useStore(): StoreValue {
   if (!context) throw new Error("useStore must be used inside StoreProvider");
   return context;
 }
+export function useSellers(){return useContext(StoreContext)?.config?.sellers}

@@ -2,7 +2,7 @@ import { need, found, config, search, page, token, clean } from "./core.mjs";
 export const visible = `p.is_active and a.is_active and c.is_active and coalesce(s.is_active,true) and coalesce(b.is_active,true)`;
 export const joins =
   " products p join agencies a on a.id=p.agency_id join categories c on c.id=p.category_id left join categories s on s.id=p.subcategory_id left join brands b on b.id=p.brand_id ";
-export async function catalog({ db, q, name, method }) {
+export async function catalog({ db, q, name, method,unpaged=false }) {
   need(method === "GET", 405);
   if (name === "config") return config(db);
   const [type, id] = name.split("/");
@@ -51,6 +51,7 @@ export async function catalog({ db, q, name, method }) {
         (q.in_stock !== "true" ||
           (p.is_available && p.variants.some((v) => v.is_available))),
     );
+    if(unpaged)return list;
     return page(
       q.sort === "name"
         ? list.sort((a, b) => a.name.localeCompare(b.name))

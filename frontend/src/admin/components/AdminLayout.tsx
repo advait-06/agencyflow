@@ -30,7 +30,7 @@ export function AdminLayout() {
     <div className="flex min-h-screen flex-col bg-secondary/40 md:flex-row">
       <aside className="border-b bg-white md:w-60 md:shrink-0 md:border-b-0 md:border-r">
         <div className="px-4 py-3 md:py-5">
-          <Link to="/admin" className="font-bold">Admin dashboard</Link>
+          <Link to="/admin" className="font-bold">{user?.shop??"Admin dashboard"}</Link>
           {user && <p className="text-xs text-muted-foreground">{user.display_name} · {user.role === "super_admin" ? "Super admin" : "Admin"}</p>}
         </div>
         <nav aria-label="Admin" className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:px-3 md:pb-0">

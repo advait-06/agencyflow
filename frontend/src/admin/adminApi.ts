@@ -30,8 +30,8 @@ type Params = Record<string, string | number | boolean | undefined>;
 export const adminApi = {
   setTotalVisibility: (csrf: string, enabled: boolean) =>
     apiRequest<{ show_order_total: boolean }>("PATCH", "/api/admin/settings/order-total", { csrf, body: { show_order_total: enabled } }),
-  login: (email: string, password: string, signal?: AbortSignal) =>
-    apiRequest<{ user: AdminUser; csrf_token: string; expires_at: string }>("POST", "/api/admin/login", { body: { email, password }, signal }),
+  login: (email: string, password: string, signal?: AbortSignal,seller?:string) =>
+    apiRequest<{ user: AdminUser; csrf_token: string; expires_at: string }>("POST", "/api/admin/login", { body: { email, password,seller }, signal }),
   session: (signal?: AbortSignal) =>
     apiRequest<{ authenticated: boolean; role: string; user: AdminUser; csrf_token: string }>("GET", "/api/admin/session", { signal }),
   logout: (csrf: string) => apiRequest<{ logged_out: boolean }>("POST", "/api/admin/logout", { csrf }),

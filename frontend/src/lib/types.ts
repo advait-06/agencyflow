@@ -1,7 +1,9 @@
 // Shapes returned by the FastAPI public endpoints (backend/app/public_schemas.py).
 // Money is always a decimal string such as "1200.00". Order totals are optional.
 
+export interface Seller {slug:string;name:string;address:string;show_order_total:boolean}
 export interface StoreConfig {
+ sellers?:Seller[];
   show_order_total?: boolean;
   store_name: string;
   platform_name: string;
@@ -69,6 +71,7 @@ export interface CatalogVariant {
 }
 
 export interface CatalogProduct {
+ seller?:Seller;
   id: string;
   name: string;
   image_url: string | null;
@@ -94,6 +97,7 @@ export interface ProductPage {
 }
 
 export interface ProductQuery {
+ seller?:string;
   q?: string;
   agency_slug?: string;
   category_slug?: string;
@@ -113,6 +117,7 @@ export interface OrderItemRequest {
 }
 
 export interface OrderSubmitRequest {
+ seller?:string;
   shop_name: string;
   mobile: string;
   client_request_id: string;
@@ -142,6 +147,7 @@ export interface OrderConfirmation {
 
 /** One line in the customer's cart. Quantity counts complete selling units. */
 export interface CartLine {
+ seller?:Seller;
   stock?:number; offer?:import('./offers').Offer|null;
   variantId: string;
   productId: string;

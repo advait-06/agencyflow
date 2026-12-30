@@ -1,0 +1,7 @@
+# Mehkar Marketplace preview
+
+Keep DATABASE_URL pointed at a separate marketplace login database. Set MEHKAR_SELLERS in the server environment to a JSON array of objects with slug, name and url. Each url must connect to a separate seller database with independent credentials. Never put these URLs in the client bundle. Provisioning is operator managed. Omitting MEHKAR_SELLERS keeps the existing single-store mode.
+
+Run the backend migrations in all databases and apply server/market-schema.sql in each seller database. Bootstrap each seller separately with its own DATABASE_URL and administrator credentials via node server/bootstrap.mjs. Set the business name, address and invoice information in Settings. Seller administrators control only their own local staff and customer order records. Marketplace customer sign-in stays central. A purchase links to the central account UUID in the seller's orders without sharing credentials. Customers check out once per seller. Existing single-store account history needs a separate identity migration before converting a live store.
+
+For loopback testing only, build the frontend and start node server/index.mjs with LOCAL_MARKET_PREVIEW=yes and PORT=5191. This serves dist on the same origin and permits local HTTP cookies. Leave the preview flag unset for HTTPS. The sample drawings in public/demo are for fictional preview listings.
