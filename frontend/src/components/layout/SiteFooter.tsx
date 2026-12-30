@@ -9,6 +9,7 @@ export function SiteFooter() {
         <p className="font-medium text-foreground">{config?.store_name ?? ""}</p>
         <p>Wholesale orders only. Quantities are in complete selling units such as boxes and tins.</p>
         <div className="flex gap-4">
+          {config?.sellers&&<Link to="/super-admin">Super admin</Link>}
           <Link to="/products" className="hover:underline">
             All products
           </Link>

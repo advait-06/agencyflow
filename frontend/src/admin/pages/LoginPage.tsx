@@ -57,6 +57,7 @@ export default function LoginPage() {
             <span>Your session has ended. Please sign in again.</span>
           </Alert>
         )}
+        {sellers&&<a className="block text-sm font-semibold text-primary" href="/sell">Register your business or check application status →</a>}
         <form onSubmit={submit} className="space-y-3" noValidate>
           {sellers&&<label className="block text-sm font-medium">Business<select required className="mt-1 block w-full rounded-md border bg-white p-2" value={seller} onChange={e=>choose(e.target.value)}><option value="">Choose your business</option>{sellers.map(s=><option value={s.slug} key={s.slug}>{s.name}</option>)}</select></label>}
           <label htmlFor="admin-email" className="text-sm font-medium">Email</label>

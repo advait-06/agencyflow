@@ -1,3 +1,4 @@
+import { review } from "./applications.mjs";
 import pg from "pg";
 import { pool, dbFor, need, fail, found, config, page } from "./core.mjs";
 import { catalog } from "./catalog.mjs";
@@ -5,16 +6,23 @@ import { order, customerOrders } from "./orders.mjs";
 import { session } from "./auth.mjs";
 
 // Only server configuration can register a seller or supply its connection.
-export const stores = new Map();
+const fixed = new Map(),
+  slots = new Map();
+export const stores = {
+  get size() {
+    return fixed.size + slots.size;
+  },
+};
 const databases = new Set([process.env.DATABASE_URL]);
-for (const { slug, name, url } of JSON.parse(
+for (const { slug, name, url, reserve } of JSON.parse(
   process.env.MEHKAR_SELLERS || "[]",
 )) {
   if (
     !/^[a-z0-9-]+$/.test(slug) ||
     !name ||
     !url ||
-    stores.has(slug) ||
+    fixed.has(slug) ||
+    slots.has(slug) ||
     databases.has(url)
   )
     throw Error("Check seller configuration");
@@ -26,7 +34,12 @@ for (const { slug, name, url } of JSON.parse(
     connectionTimeoutMillis: 10000,
   });
   connection.on("error", (e) => console.error("Seller database error", e.code));
-  stores.set(slug, { slug, name, connection, db: dbFor(connection) });
+  (reserve ? slots : fixed).set(slug, {
+    slug,
+    name,
+    connection,
+    db: dbFor(connection),
+  });
 }
 export async function transact(connection, run) {
   const client = await connection.connect();
@@ -117,7 +130,29 @@ async function browse(ctx, sellers) {
     );
   return rows;
 }
+async function active(db) {
+  const result = new Map(fixed);
+  if (slots.size)
+    for (const row of await db.rows(
+      "select slot,shop,id from seller_applications where status='approved'",
+    )) {
+      const seller = slots.get(row.slot);
+      if (!seller) continue;
+      const marker = await seller.db.one(
+        "select value from app_settings where key='application_id'",
+      );
+      if (marker?.value === row.id)
+        result.set(row.slot, { ...seller, name: row.shop });
+    }
+  return result;
+}
 export async function market(ctx, route) {
+  if (ctx.kind === "platform") {
+    need(slots.size, 404);
+    return review(ctx, slots, transact, [...fixed.values()]);
+  }
+  const stores = await active(ctx.db);
+
   const { name, kind, req, res, method, q, b } = ctx;
   const sellers = [...stores.values()];
   if (kind === "admin") {
@@ -176,7 +211,7 @@ export async function market(ctx, route) {
 }
 export async function photo(key) {
   for (const db of stores.size
-    ? [...stores.values()].map((s) => s.db)
+    ? [...(await active(dbFor(pool))).values()].map((s) => s.db)
     : [dbFor(pool)]) {
     const result = await db.one("select value from app_settings where key=$1", [
       "photo:" + key,

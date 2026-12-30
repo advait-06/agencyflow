@@ -61,10 +61,16 @@ export default function HomePage() {
     <div className="space-y-7 py-5">
       {sellers ? (
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-2xl font-bold tracking-tight">
               Wholesale in Mehkar
             </h1>
+            <Link
+              to="/sell"
+              className="ml-auto rounded-full bg-emerald-900 px-4 py-2 text-sm font-semibold text-white"
+            >
+              Sell here
+            </Link>
             <Link
               to="/admin/login"
               className="rounded-full border px-4 py-2 text-sm font-semibold text-emerald-900"

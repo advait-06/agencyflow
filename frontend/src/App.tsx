@@ -1,3 +1,4 @@
+import {Apply,SuperAdmin} from "@/pages/Onboarding"
 import { lazy, Suspense } from "react";
 import { Outlet, Route, Routes } from "react-router-dom";
 import { CustomerSessionProvider, RequireCustomer } from "@/customer/session";
@@ -30,6 +31,7 @@ export default function App() {
       <CustomerSessionProvider>
       <CartProvider>
         <Routes>
+          <Route path="/sell" element={<Apply/>}/><Route path="/super-admin" element={<SuperAdmin/>}/>
           <Route
             path="admin/*"
             element={

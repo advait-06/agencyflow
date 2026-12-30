@@ -17,7 +17,7 @@ export async function session(ctx, kind, optional = false) {
   const { req, res, db, b, name, method } = ctx;
   const admin = kind === "admin",
     table = admin ? "admin_users" : "customer_accounts",
-    cookie = "agencyflow_" + kind;
+    cookie = "agencyflow_" + (ctx.kind==="platform"?"platform":kind);
   const info = admin
     ? "select " + adminFields + " from admin_users where id=$1"
     : profile;
